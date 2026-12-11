@@ -1,4 +1,4 @@
-import { toTrendChange, type ChartBlock, type ChartBlockData } from '@poelens/shared';
+import { toTrendChange, type HistoryRange, type PriceChartEntry } from '@poelens/shared';
 import { Change } from '@/components/economy/Change';
 import { ItemIcon } from '@/components/economy/ItemIcon';
 import { buildSparklinePath } from '@/lib/economy/sparkline';
@@ -36,7 +36,7 @@ function Plot({ path, label }: { path: string; label: string }) {
     );
 }
 
-function Range({ low, high, data }: { low: number; high: number; data: ChartBlockData }) {
+function Range({ low, high, data }: { low: number; high: number; data: PriceChartEntry }) {
     return (
         <span className="inline-flex items-center gap-1">
             {formatPrice(low)} – {formatPrice(high)}
@@ -46,13 +46,9 @@ function Range({ low, high, data }: { low: number; high: number; data: ChartBloc
     );
 }
 
-/** One item's price history (or a pair's rate) as a line with its change, its lowest and highest price and its dates. */
-export function ChartBlockView({ block, data }: { block: ChartBlock; data: ChartBlockData | null | undefined }) {
-    if (data === undefined) return <BlockMessage>Loading…</BlockMessage>;
-
-    if (data === null) return <BlockMessage>{toChartTitle(block, undefined)}: no price history in this league</BlockMessage>;
-
-    const title = toChartTitle(block, data);
+/** One item's price history (or its rate in another item) as a line with its change, its lowest and highest price and its dates. */
+export function PriceChart({ data, range }: { data: PriceChartEntry; range: HistoryRange }) {
+    const title = toChartTitle(data.item, data.quote, range);
     const prices = data.points.map((point) => point.price);
     const path = buildSparklinePath(prices, WIDTH, HEIGHT);
 

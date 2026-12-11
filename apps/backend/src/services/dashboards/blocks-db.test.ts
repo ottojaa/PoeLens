@@ -93,7 +93,9 @@ describe.skipIf(SKIP_DB_TESTS)('the data blocks and append against PostgreSQL', 
                 includeLowConfidence: false,
                 sparkline: false,
             });
-            const expected = table.rows.filter((row) => (row.liquidity?.value ?? 0) >= 50).sort((a, b) => b.prices.divine - a.prices.divine || a.item.name.localeCompare(b.item.name));
+            const expected = table.rows
+                .filter((row) => (row.liquidity?.value ?? 0) >= 50)
+                .sort((a, b) => b.prices.divine - a.prices.divine || a.item.name.localeCompare(b.item.name));
             const answered = await list({ minListings: 50 }, 'divine');
 
             expect(expected.length).toBeGreaterThan(5);

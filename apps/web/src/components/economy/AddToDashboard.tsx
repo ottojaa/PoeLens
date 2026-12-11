@@ -30,7 +30,7 @@ function PlaceItems({ dashboard, onPick }: { dashboard: Dashboard; onPick: (pane
             {dashboard.panels.length > 0 && <DropdownMenuSeparator />}
             {dashboard.panels.map((panel) => (
                 <DropdownMenuItem key={panel.id} disabled={!hasRoomForBlock(panel)} onSelect={() => onPick(panel.id)}>
-                    <span className="truncate">{panel.title}</span>
+                    <span className="truncate">{panel.title || 'Untitled panel'}</span>
                     {!hasRoomForBlock(panel) && <span className="shrink-0">(full)</span>}
                 </DropdownMenuItem>
             ))}
@@ -65,9 +65,7 @@ export function AddToDashboard({ block, title }: { block: Block; title: string }
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52 sm:w-64">
-                <DropdownMenuLabel className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">
-                    Add as a price table to
-                </DropdownMenuLabel>
+                <DropdownMenuLabel className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">Add as a list to</DropdownMenuLabel>
                 {dashboards.isError && <DropdownMenuItem disabled>Dashboards did not load</DropdownMenuItem>}
                 {list.map((dashboard) => (
                     <DropdownMenuSub key={dashboard.id}>

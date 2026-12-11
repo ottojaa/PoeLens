@@ -1,4 +1,4 @@
-import type { NoteBlock } from '@poelens/shared';
+import type { TextBlock } from '@poelens/shared';
 import type { ComponentProps } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 
@@ -22,13 +22,17 @@ const COMPONENTS: Components = {
     ),
 };
 
-/** Markdown text: headings, paragraphs, bullet lists and links, set in the block type's own small size. */
-export function NoteBlockView({ block }: { block: NoteBlock }) {
-    if (!block.markdown.trim()) return <p className="text-muted-foreground text-[13px]">Empty note</p>;
+/** While a dashboard is edited a click on a line places the caret in it, so its links show as links but do not open. */
+const EDITING_COMPONENTS: Components = {
+    ...COMPONENTS,
+    a: ({ children }) => <span className="text-primary">{children}</span>,
+};
 
+/** A line of markdown: a heading, a paragraph, a bullet or links, set in the block type's own small size. */
+export function TextBlockView({ block, editing = false }: { block: Pick<TextBlock, 'markdown'>; editing?: boolean }) {
     return (
-        <div className="text-muted-foreground flex flex-col gap-0.5 text-[13px] leading-normal [&_p]:m-0 [&_strong]:text-foreground">
-            <Markdown components={COMPONENTS} skipHtml>
+        <div className="text-muted-foreground flex flex-col gap-0.5 text-[13px] leading-normal break-words [&_p]:m-0 [&_strong]:text-foreground">
+            <Markdown components={editing ? EDITING_COMPONENTS : COMPONENTS} skipHtml>
                 {block.markdown}
             </Markdown>
         </div>

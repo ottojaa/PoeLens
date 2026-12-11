@@ -4,6 +4,7 @@ import { moveByPixels, resizeByPixels, toColumnWidth } from '@/lib/dashboard/geo
 import { GridPanel } from '@/motion/GridPanel';
 import { PanelGestures, type GestureHandlers } from './dnd';
 import { PanelBar, ResizeHandle } from './edit/PanelChrome';
+import { EditablePanel } from './editor/EditablePanel';
 import { Panel, type PanelMode } from './Panel';
 import { useElementWidth } from './use-grid-width';
 import { usePanelKeyboard } from './use-panel-keyboard';
@@ -33,10 +34,8 @@ function Guides() {
 interface GridProps {
     panels: readonly PanelModel[];
     data: Record<string, BlockData | null> | undefined;
-    mode: PanelMode;
-    /** In content mode, the panel being edited and the block whose settings are open. */
-    selectedId?: string | null;
-    openBlockId?: string | null;
+    /** Content edits every panel in place (desktop only); the other modes draw `Panel`. */
+    mode: PanelMode | 'content';
     /** The dashboard is being edited: its panels' rows do not navigate. */
     editing?: boolean;
     onLayout: (panels: PanelModel[]) => void;
@@ -45,7 +44,7 @@ interface GridProps {
 }
 
 /** On a phone: one column in reading order, each panel as tall as its blocks, and the hidden ones named at the bottom. */
-function PhoneStack({ panels, data, mode, selectedId, openBlockId, editing, onEditContent }: GridProps) {
+function PhoneStack({ panels, data, mode, editing, onEditContent }: GridProps) {
     const shown = phoneOrder(panels).filter((panel) => !panel.hideOnPhone);
 
     return (
@@ -55,9 +54,7 @@ function PhoneStack({ panels, data, mode, selectedId, openBlockId, editing, onEd
                     <Panel
                         panel={panel}
                         data={data}
-                        mode={mode}
-                        selected={panel.id === selectedId}
-                        openBlockId={openBlockId}
+                        mode={mode === 'layout' ? 'layout' : 'view'}
                         editing={editing}
                         fitContent
                         onEditContent={onEditContent && (() => onEditContent(panel.id))}
@@ -70,7 +67,7 @@ function PhoneStack({ panels, data, mode, selectedId, openBlockId, editing, onEd
 }
 
 /** On a tablet: two columns, a panel up to half the grid wide taking one and a wider one the row, hidden panels included. */
-function TabletFlow({ panels, data, mode, selectedId, openBlockId, editing, onEditContent }: GridProps) {
+function TabletFlow({ panels, data, mode, editing, onEditContent }: GridProps) {
     return (
         <div className="grid grid-cols-2 gap-4">
             {tabletFlow(panels).map(({ item, span }) => (
@@ -78,9 +75,7 @@ function TabletFlow({ panels, data, mode, selectedId, openBlockId, editing, onEd
                     <Panel
                         panel={item}
                         data={data}
-                        mode={mode}
-                        selected={item.id === selectedId}
-                        openBlockId={openBlockId}
+                        mode={mode === 'layout' ? 'layout' : 'view'}
                         editing={editing}
                         fitContent
                         onEditContent={onEditContent && (() => onEditContent(item.id))}
@@ -97,7 +92,7 @@ function toCellsKey(panels: readonly PanelModel[]): string {
 }
 
 /** The 12-column grid on a desktop. In Layout mode its panels can be dragged, resized and moved from the keyboard. */
-function WideGrid({ panels, data, mode, selectedId, openBlockId, editing, onLayout, onEditContent }: GridProps) {
+function WideGrid({ panels, data, mode, editing, onLayout, onEditContent }: GridProps) {
     const { ref, width } = useElementWidth<HTMLDivElement>();
     const keyboard = usePanelKeyboard(panels, onLayout);
     const latest = useRef({ panels, width, onLayout });
@@ -147,26 +142,28 @@ function WideGrid({ panels, data, mode, selectedId, openBlockId, editing, onLayo
                         className="relative z-[1] min-h-0"
                         style={{ gridColumn: `${panel.x + 1} / span ${panel.w}`, gridRow: `${panel.y + 1} / span ${panel.h}` }}
                     >
-                        <Panel
-                            panel={panel}
-                            data={data}
-                            mode={mode}
-                            selected={panel.id === selectedId}
-                            openBlockId={openBlockId}
-                            editing={editing}
-                            fitContent={false}
-                            onEditContent={onEditContent && (() => onEditContent(panel.id))}
-                            bar={
-                                <PanelBar
-                                    panel={panel}
-                                    picked={keyboard.pickedId === panel.id}
-                                    onKeyDown={(event) => keyboard.onKeyDown(panel, event)}
-                                    onBlur={keyboard.drop}
-                                    onEditContent={() => onEditContent?.(panel.id)}
-                                />
-                            }
-                            resizeHandle={<ResizeHandle panel={panel} />}
-                        />
+                        {mode === 'content' ? (
+                            <EditablePanel panel={panel} fitContent={false} />
+                        ) : (
+                            <Panel
+                                panel={panel}
+                                data={data}
+                                mode={mode}
+                                editing={editing}
+                                fitContent={false}
+                                onEditContent={onEditContent && (() => onEditContent(panel.id))}
+                                bar={
+                                    <PanelBar
+                                        panel={panel}
+                                        picked={keyboard.pickedId === panel.id}
+                                        onKeyDown={(event) => keyboard.onKeyDown(panel, event)}
+                                        onBlur={keyboard.drop}
+                                        onEditContent={() => onEditContent?.(panel.id)}
+                                    />
+                                }
+                                resizeHandle={<ResizeHandle panel={panel} />}
+                            />
+                        )}
                     </GridPanel>
                 ))}
             </div>
