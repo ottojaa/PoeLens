@@ -1,7 +1,8 @@
 import type { PriceBlock, PriceBlockData, PriceEntry } from '@poelens/shared';
 import { BlockMessage, BlockTitle } from './DataRow';
 import { PriceChart } from './PriceChart';
-import { ItemCard, ItemRow, PairRow } from './PriceRows';
+import { ItemCard, ItemRow, PairCard, PairRow } from './PriceRows';
+import { toPriceView } from './price-view';
 
 /** The kind of answer each item of a block needs: a chart, a rate in the quote, or a price in the panel's unit. */
 function toWantedKind(block: PriceBlock): PriceEntry['kind'] {
@@ -28,9 +29,11 @@ function toCurrentEntries(block: PriceBlock, data: PriceBlockData): (PriceEntry 
 function Entry({ block, entry }: { block: PriceBlock; entry: PriceEntry }) {
     if (entry.kind === 'chart') return <PriceChart data={entry} range={block.range} />;
 
-    if (entry.kind === 'pair') return <PairRow entry={entry} />;
+    const view = toPriceView(block.display, entry);
 
-    return block.display === 'card' ? <ItemCard entry={entry} /> : <ItemRow entry={entry} />;
+    if (entry.kind === 'pair') return view === 'pair-card' ? <PairCard entry={entry} /> : <PairRow entry={entry} />;
+
+    return view === 'item-card' ? <ItemCard entry={entry} /> : <ItemRow entry={entry} />;
 }
 
 /** Items as rows, cards or one chart each, in the panel's unit or priced in the block's quote, under the block's name when it has one. */
