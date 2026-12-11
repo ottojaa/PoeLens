@@ -108,3 +108,33 @@ export function PairRow({ entry }: { entry: PricePairEntry }) {
         </ItemLink>
     );
 }
+
+/**
+ * One item priced in another as a card: "A in B" over a large figure, what one A buys followed by B's icon, beside a
+ * wider trend line. The name and the change share the top line, as an item's card does.
+ */
+export function PairCard({ entry }: { entry: PricePairEntry }) {
+    const name = toPairName(entry.a, entry.b);
+
+    return (
+        <ItemLink item={entry.a} className="flex flex-col gap-2">
+            <span className="flex items-center gap-2.5">
+                <ItemIcon item={entry.a} size="xs" />
+                <span className="text-muted-foreground min-w-0 flex-1 truncate text-[13px]" title={name}>
+                    {name}
+                </span>
+                {entry.lowConfidence && <LowConfidence />}
+                <Change percent={entry.h24} className="text-[13px]" />
+            </span>
+            <span className="flex flex-col items-stretch gap-1.5 @min-[320px]:flex-row @min-[320px]:items-end @min-[320px]:justify-between">
+                <span className="flex items-center gap-1.5 text-2xl leading-tight font-bold tracking-tight whitespace-nowrap">
+                    {entry.price === null ? '—' : formatPrice(entry.price)}
+                    <ItemIcon item={entry.b} size="xs" />
+                </span>
+                <span className="hidden @min-[320px]:block">
+                    <Sparkline points={entry.sparkline} change={entry.h24} width={140} height={34} />
+                </span>
+            </span>
+        </ItemLink>
+    );
+}
