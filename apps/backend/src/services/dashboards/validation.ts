@@ -3,7 +3,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../db/schema.js';
 
 /** The ids of items the blocks point at: each Price block's items and its quote. */
-function toItemIds(panels: readonly Panel[]): Set<number> {
+function toItemIds(panels: readonly Pick<Panel, 'blocks'>[]): Set<number> {
     const ids = new Set<number>();
 
     for (const block of panels.flatMap((panel) => panel.blocks)) {
@@ -18,14 +18,14 @@ function toItemIds(panels: readonly Panel[]): Set<number> {
 }
 
 /** The category ids blocks name that the game does not have: those a List's scope names. */
-function findUnknownCategoryIds(game: Game, panels: readonly Panel[]): string[] {
+function findUnknownCategoryIds(game: Game, panels: readonly Pick<Panel, 'blocks'>[]): string[] {
     const unknown = panels.flatMap((panel) => panel.blocks).flatMap((block) => (block.type === 'list' ? findUnknownCategories(game, block.scope) : []));
 
     return [...new Set(unknown)];
 }
 
 /** Refuses blocks that point at items or categories the game does not have. */
-export async function assertPanelsKnown(db: Kysely<Database>, game: Game, panels: readonly Panel[]): Promise<void> {
+export async function assertPanelsKnown(db: Kysely<Database>, game: Game, panels: readonly Pick<Panel, 'blocks'>[]): Promise<void> {
     const wanted = [...toItemIds(panels)];
     const known = wanted.length ? await db.selectFrom('items').select('id').where('game', '=', game).where('id', 'in', wanted).execute() : [];
     const knownIds = new Set(known.map((item) => item.id));

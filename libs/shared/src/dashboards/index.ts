@@ -3,6 +3,7 @@ export * from './block-data.js';
 export * from './block-upgrade.js';
 export * from './blocks.js';
 export * from './dashboard.js';
+export * from './describe.js';
 export * from './data-request.js';
 export * from './grid.js';
 export * from './limits.js';

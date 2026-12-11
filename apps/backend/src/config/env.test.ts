@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseEnv } from './env-schema.js';
+import { parseEnv, toDescribeConfig } from './env-schema.js';
 
 describe('parseEnv', () => {
     it('falls back to the dev compose database outside production, so a checkout with no .env boots', () => {
@@ -71,5 +71,15 @@ describe('the built env module, as production boots it', () => {
 
     it('starts with a long enough JWT_SECRET', () => {
         expect(load({ JWT_SECRET: 'y'.repeat(40) }).status).toBe(0);
+    });
+
+    it('switches "Describe a panel" on only with both the token and the owner, and treats an empty value as unset', () => {
+        const on = parseEnv({ CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-x', DESCRIBE_OWNER_EMAIL: ' Owner@Example.com ' });
+
+        expect(toDescribeConfig(on)).toEqual({ token: 'sk-ant-oat01-x', ownerEmail: 'owner@example.com', bin: 'claude' });
+        expect(toDescribeConfig(parseEnv({}))).toBeNull();
+        expect(toDescribeConfig(parseEnv({ CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-x', DESCRIBE_OWNER_EMAIL: '' }))).toBeNull();
+        expect(toDescribeConfig(parseEnv({ CLAUDE_CODE_OAUTH_TOKEN: '', DESCRIBE_OWNER_EMAIL: 'owner@example.com' }))).toBeNull();
+        expect(() => parseEnv({ DESCRIBE_OWNER_EMAIL: 'not an address' })).toThrow();
     });
 });

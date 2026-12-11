@@ -88,6 +88,16 @@ describe('draftReducer', () => {
         expect(draftReducer(start, { type: 'mergeUp', blockId: first.id })).toBe(start);
     });
 
+    it("fills a panel's title and blocks at once, and puts them back the same way", () => {
+        const before = draftReducer(draft, { type: 'insertBlocks', panelId: 'a', index: 0, blocks: [newTextBlock('mine')] });
+        const kept = { title: before.panels[0]!.title, blocks: before.panels[0]!.blocks };
+        const built = draftReducer(before, { type: 'fillPanel', id: 'a', content: { title: 'Ratios', blocks: [newPriceBlock([1])] } });
+
+        expect(built.panels[0]).toMatchObject({ title: 'Ratios', blocks: [{ type: 'price', items: [1] }], y: 0 });
+        expect(built.panels[1]).toBe(before.panels[1]);
+        expect(draftReducer(built, { type: 'fillPanel', id: 'a', content: kept }).panels[0]).toEqual(before.panels[0]);
+    });
+
     it(`refuses a block past ${MAX_BLOCKS}`, () => {
         let state = draft;
 

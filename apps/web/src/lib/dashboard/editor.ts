@@ -31,6 +31,8 @@ export type DraftAction =
     | { type: 'addPanel'; panel: Panel }
     | { type: 'removePanel'; id: string }
     | { type: 'patchPanel'; id: string; patch: PanelPatch }
+    /** Replaces a panel's title and blocks at once: what "Describe a panel" built, or what was there before it (Undo). */
+    | { type: 'fillPanel'; id: string; content: Pick<Panel, 'title' | 'blocks'> }
     /** Puts blocks into a panel before `index` (its length appends). */
     | { type: 'insertBlocks'; panelId: string; index: number; blocks: Block[] }
     /** Puts blocks where one block was: a line that becomes a heading, or a "/" line that becomes the block picked. */
@@ -165,6 +167,14 @@ export function draftReducer(state: Draft, action: DraftAction): Draft {
                 const panel = draft.panels.find((candidate) => candidate.id === action.id);
 
                 if (panel) Object.assign(panel, action.patch);
+
+                return;
+            }
+
+            case 'fillPanel': {
+                const panel = draft.panels.find((candidate) => candidate.id === action.id);
+
+                if (panel) Object.assign(panel, { title: action.content.title, blocks: action.content.blocks });
 
                 return;
             }

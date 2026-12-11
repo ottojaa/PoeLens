@@ -84,3 +84,12 @@ export async function sendApi(path: string, init: ApiInit = {}): Promise<void> {
 
     if (!response.ok) throw await toApiError(response, path);
 }
+
+/** For answers read as a stream (newline-delimited JSON): the response, once its status is known to be 2xx. */
+export async function fetchStream(path: string, init: ApiInit = {}): Promise<Response> {
+    const response = await sendWithSession(path, init);
+
+    if (!response.ok) throw await toApiError(response, path);
+
+    return response;
+}

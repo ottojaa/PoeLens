@@ -3,14 +3,24 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../db/schema.js';
 import type { Principal } from '../services/api-tokens/index.js';
 import type { ToolContext } from './context.js';
+import { registerDashboardTools } from './tools/dashboards.js';
+import { registerDraftTools, type PanelDraft } from './tools/draft.js';
 import { registerMoverTools } from './tools/movers.js';
 import { registerPriceTools } from './tools/prices.js';
 import { registerWatchlistTools } from './tools/watchlist.js';
 
 const INSTRUCTIONS = [
-    "PoeLens: Path of Exile economy prices (from poe.ninja) and the caller's own watchlist.",
+    "PoeLens: Path of Exile economy prices (from poe.ninja), the caller's own watchlist, and the caller's dashboards.",
     'Items can be given by name or by numeric id. Defaults: game poe2, league current, unit auto.',
-    'Writes (watch_item, unwatch_item) only take an exact item name or id; when an answer says "Did you mean", ask the user which one before trying again.',
+    'Writes (watch_item, unwatch_item and the dashboard writes) only take an exact item name or id; when an answer says "Did you mean", ask the user which one before trying again, or use search_items to find the exact name.',
+    'Dashboards are tabs of panels; a panel holds blocks of four types: price (items, each priced in the panel unit or in another item, as rows, cards or charts), list (a category ranked by price or by how far prices rose or fell), text (one line of markdown, links included) and heading.',
+    'To change a dashboard: list_dashboards for its id and revision, get_panel for block ids, then create_panel, add_blocks, update_block, remove_block or move_block with that revision.',
+    'Each write answers with the new revision; a write on an old revision is refused, because the dashboard changed elsewhere: read it again and redo the change.',
+].join(' ');
+
+const DRAFT_INSTRUCTIONS = [
+    'PoeLens panel builder: you build one dashboard panel, held as a draft that the user reviews before saving.',
+    'Find exact item names with search_items, then add_blocks; get_draft shows the panel as it is now.',
 ].join(' ');
 
 export interface McpServerOptions {
@@ -34,6 +44,27 @@ export function createMcpServer(options: McpServerOptions): McpServer {
     registerPriceTools(server, ctx);
     registerMoverTools(server, ctx);
     registerWatchlistTools(server, ctx);
+    registerDashboardTools(server, ctx);
+
+    return server;
+}
+
+/**
+ * The server a "Describe a panel" run talks to: the price reads and the tools that edit its one draft panel, and nothing
+ * that reads or changes what the user has stored (watchlist, dashboards).
+ */
+export function createDraftMcpServer(options: McpServerOptions & { draft: PanelDraft }): McpServer {
+    const ctx: ToolContext = {
+        db: options.db,
+        principal: options.principal,
+        log: options.log ?? (() => undefined),
+        now: options.now ?? (() => new Date()),
+    };
+    const server = new McpServer({ name: 'poelens', version: '1.0.0' }, { instructions: DRAFT_INSTRUCTIONS });
+
+    registerPriceTools(server, ctx);
+    registerMoverTools(server, ctx);
+    registerDraftTools(server, ctx, options.draft);
 
     return server;
 }

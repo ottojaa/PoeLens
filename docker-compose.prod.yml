@@ -12,7 +12,8 @@ services:
             context: .
             dockerfile: Dockerfile
         container_name: poelens-backend
-        # An absolute default so it works from any checkout. Override POELENS_ENV_FILE to point elsewhere, for example
+        # The file also holds the owner's CLAUDE_CODE_OAUTH_TOKEN and DESCRIBE_OWNER_EMAIL for "Describe a panel"
+        # (optional; the image carries the Claude Code CLI it runs). An absolute default so it works from any checkout. Override POELENS_ENV_FILE to point elsewhere, for example
         # to validate this file: POELENS_ENV_FILE=.env.production.example docker compose -f docker-compose.prod.yml config
         env_file:
             - ${POELENS_ENV_FILE:-/opt/poelens/.env.production}

@@ -171,6 +171,25 @@ Needs on the server: Docker with Compose v2 (`docker compose version`), git, ngi
 
     In the repo's Settings, Secrets and variables, Actions, add: `SSH_HOST` (the server's address as GitHub reaches it), `SSH_PORT` (`22` unless changed), `SSH_USER` (the user above) and `SSH_PRIVATE_KEY` (the whole private key file). Delete the local key files afterwards. From then on every push to `main` deploys it, and Actions, Deploy, Run workflow (or `gh workflow run deploy.yml`) re-deploys `main` by hand. The script takes a lock (`/opt/poelens/deploy.lock`), so a deploy started while another is running stops with a message instead of racing it.
 
+### Describe a panel (optional)
+
+The dashboard editor can build a panel from a sentence ("Chaos/Vaal and Annul/Exalt ratios"). The API runs Claude Code (`claude -p`, installed in the image at a pinned version) on **your own** Claude subscription, and only for **your** account: nobody else sees the box or can call it, admins included. Claude gets the PoeLens tools for that one panel and nothing else: no shell, no files, an empty working folder. Its result lands in the editor unsaved, so Done keeps it and Cancel or Undo drops it. With either variable below unset, the feature does not exist.
+
+1. On your own machine (not the server), with Claude Code installed and your Claude subscription (Pro, Max or higher), run `claude setup-token`. It prints a token that lasts a year, once; copy it.
+2. On the server, put it and your PoeLens account's email in the env file:
+
+    ```sh
+    cd /opt/poelens
+    sed -i "s|^CLAUDE_CODE_OAUTH_TOKEN=.*|CLAUDE_CODE_OAUTH_TOKEN=<the token>|" .env.production
+    sed -i "s|^DESCRIBE_OWNER_EMAIL=.*|DESCRIBE_OWNER_EMAIL=<your email>|" .env.production
+    ```
+
+    (An env file from before this feature has neither line: add both, as in `.env.production.example`.)
+
+3. Redeploy (Run workflow, or `bash /opt/poelens/scripts/deploy.sh`), sign in, edit a dashboard and add a panel: the box is at its top.
+
+The token is your login: keep it only in `.env.production`. To switch the feature off, empty either line and redeploy. Never put anyone else's token here, and leave `ANTHROPIC_API_KEY` unset (the server never passes it to Claude Code).
+
 ### Everyday deploys
 
 Merging to `main` deploys: the workflow runs `bash /opt/poelens/scripts/deploy.sh` on the server. To re-deploy without a new commit, use Run workflow or run that script on the server. In order, it:

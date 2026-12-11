@@ -65,7 +65,7 @@ function UnitMenu({ panel }: { panel: Panel }) {
     );
 }
 
-function PanelMenu({ panel }: { panel: Panel }) {
+function PanelMenu({ panel, items }: { panel: Panel; items?: ReactNode }) {
     const { dispatch } = useEditor();
     const label = panel.title || 'this panel';
 
@@ -76,7 +76,13 @@ function PanelMenu({ panel }: { panel: Panel }) {
                     <MoreHorizontal aria-hidden="true" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent
+                align="end"
+                // An item that put the caret into a field ("Describe a change…") keeps it there, rather than the menu
+                // handing the focus back to its button once it has closed.
+                onCloseAutoFocus={(event) => document.activeElement instanceof HTMLTextAreaElement && event.preventDefault()}
+            >
+                {items}
                 <DropdownMenuCheckboxItem
                     checked={panel.hideOnPhone}
                     onCheckedChange={(hideOnPhone) => dispatch({ type: 'patchPanel', id: panel.id, patch: { hideOnPhone } })}
@@ -95,10 +101,10 @@ function PanelMenu({ panel }: { panel: Panel }) {
 }
 
 /**
- * The top of a panel being edited: its title, typed in place, its unit and its menu. `action` is the place for one more
- * button beside the unit, kept for a panel-wide command.
+ * The top of a panel being edited: its title, typed in place, its unit and its menu. `action` is one more button beside
+ * the unit and `menuItems` go first in the menu, for panel-wide commands.
  */
-export function PanelHeader({ panel, action }: { panel: Panel; action?: ReactNode }) {
+export function PanelHeader({ panel, action, menuItems }: { panel: Panel; action?: ReactNode; menuItems?: ReactNode }) {
     const { dispatch, requestFocus } = useEditor();
     const input = useRef<HTMLInputElement>(null);
 
@@ -132,7 +138,7 @@ export function PanelHeader({ panel, action }: { panel: Panel; action?: ReactNod
             )}
             <UnitMenu panel={panel} />
             {action}
-            <PanelMenu panel={panel} />
+            <PanelMenu panel={panel} items={menuItems} />
         </div>
     );
 }

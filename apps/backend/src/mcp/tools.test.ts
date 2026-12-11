@@ -130,16 +130,17 @@ describe.skipIf(SKIP_DB_TESTS)('the MCP tools, through the SDK client against th
         (await test.db.selectFrom('watchlist_items').select('item_id').where('user_id', '=', aliceId).execute()).map((row) => row.item_id);
     const occurrences = (text: string, part: string) => text.split(part).length - 1;
 
-    it('lists seven tools, the reads read-only and the writes idempotent writes', async () => {
+    it('lists the price, watchlist and dashboard tools, the reads read-only and the watchlist writes idempotent writes', async () => {
         const client = await connect();
         const { tools } = await client.listTools();
         const byName = new Map(tools.map((tool) => [tool.name, tool]));
+        const dashboardTools = ['add_blocks', 'create_panel', 'get_panel', 'list_dashboards', 'move_block', 'remove_block', 'update_block'];
 
         expect([...byName.keys()].sort()).toEqual(
-            ['get_prices', 'get_price_history', 'get_top_movers', 'get_watchlist', 'search_items', 'unwatch_item', 'watch_item'].sort(),
+            ['get_prices', 'get_price_history', 'get_top_movers', 'get_watchlist', 'search_items', 'unwatch_item', 'watch_item', ...dashboardTools].sort(),
         );
 
-        for (const name of ['get_prices', 'search_items', 'get_price_history', 'get_top_movers', 'get_watchlist']) {
+        for (const name of ['get_prices', 'search_items', 'get_price_history', 'get_top_movers', 'get_watchlist', 'list_dashboards', 'get_panel']) {
             expect(byName.get(name)?.annotations).toMatchObject({ readOnlyHint: true });
         }
 
