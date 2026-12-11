@@ -1,4 +1,4 @@
-import type { Panel, TableBlock } from '@poelens/shared';
+import { ListBlockSchema, type Panel, type PriceBlock } from '@poelens/shared';
 import { describe, expect, it } from 'vitest';
 import { toDataBody, toDataKey } from './dashboards';
 
@@ -15,9 +15,9 @@ function panel(overrides: Partial<Panel> = {}): Panel {
         hideOnPhone: false,
         unit: null,
         blocks: [
-            { id: 'b1', type: 'item', v: 1, item: 10, display: 'compact' },
-            { id: 'b2', type: 'pair', v: 1, a: 10, b: 11 },
-            { id: 'b3', type: 'note', v: 1, markdown: 'hello' },
+            { id: 'b1', type: 'price', v: 1, items: [10], quote: null, display: 'row', range: '7d' },
+            { id: 'b2', type: 'price', v: 1, items: [10], quote: 11, display: 'row', range: '7d' },
+            { id: 'b3', type: 'text', v: 1, markdown: 'hello' },
         ],
         ...overrides,
     };
@@ -26,7 +26,7 @@ function panel(overrides: Partial<Panel> = {}): Panel {
 const keyOf = (panels: Panel[], unit: 'auto' | 'divine' = 'auto') => JSON.stringify(toDataKey(toDataBody({ ...scope, unit }, panels)));
 
 describe('dashboard data key', () => {
-    it('ignores note text, display names, titles, positions and sizes', () => {
+    it('ignores text, labels, rows or cards, titles, positions and sizes', () => {
         const base = keyOf([panel()]);
         const edited = panel({
             title: 'Renamed',
@@ -35,9 +35,9 @@ describe('dashboard data key', () => {
             w: 9,
             h: 12,
             blocks: [
-                { id: 'b1', type: 'item', v: 1, item: 10, display: 'compact', name: 'My orb' },
-                { id: 'b2', type: 'pair', v: 1, a: 10, b: 11, name: 'My pair' },
-                { id: 'b3', type: 'note', v: 1, markdown: 'something else entirely' },
+                { id: 'b1', type: 'price', v: 1, items: [10], quote: null, display: 'card', range: '30d', name: 'My orb' },
+                { id: 'b2', type: 'price', v: 1, items: [10], quote: 11, display: 'row', range: '7d', name: 'My pair' },
+                { id: 'b3', type: 'text', v: 1, markdown: 'something else entirely' },
             ],
         });
 
@@ -45,7 +45,7 @@ describe('dashboard data key', () => {
     });
 
     it('ignores the order of blocks and panels', () => {
-        const other = panel({ id: 'p2', blocks: [{ id: 'b9', type: 'item', v: 1, item: 12, display: 'card' }] });
+        const other = panel({ id: 'p2', blocks: [{ id: 'b9', type: 'price', v: 1, items: [12], quote: null, display: 'card', range: '7d' }] });
         const reversed = panel({ blocks: [...panel().blocks].reverse() });
 
         expect(keyOf([reversed, other])).toBe(keyOf([panel(), other]));
@@ -57,30 +57,29 @@ describe('dashboard data key', () => {
 
         expect(keyOf([panel()], 'divine')).not.toBe(base);
         expect(keyOf([panel({ unit: 'chaos' })])).not.toBe(base);
-        expect(keyOf([panel({ blocks: [{ id: 'b1', type: 'item', v: 1, item: 99, display: 'compact' }] })])).not.toBe(base);
+        expect(keyOf([panel({ blocks: [{ id: 'b1', type: 'price', v: 1, items: [99], quote: null, display: 'row', range: '7d' }] })])).not.toBe(base);
         expect(JSON.stringify(toDataKey(toDataBody({ ...scope, league: 'Standard' }, [panel()])))).not.toBe(base);
     });
 });
 
 describe('dashboard data key of the data blocks', () => {
-    it("ignores a table's columns and every data block's name, and changes with its settings", () => {
-        const table: TableBlock = {
-            id: 't',
-            type: 'table',
-            v: 1,
-            category: 'Currency',
-            sort: 'price',
-            dir: 'desc',
-            q: '',
-            minLiquidity: 0,
-            hideLowConfidence: true,
-            columns: ['d7'],
-            limit: 10,
-        };
-        const base = keyOf([panel({ blocks: [table] })]);
+    it("ignores a block's label, and changes with what it asks for", () => {
+        const list = ListBlockSchema.parse({ id: 'l', type: 'list', v: 1, scope: { categories: ['Currency'] } });
+        const chart: PriceBlock = { id: 'c', type: 'price', v: 1, items: [10], quote: null, display: 'chart', range: '7d' };
+        const base = keyOf([panel({ blocks: [list, chart] })]);
 
-        expect(keyOf([panel({ blocks: [{ ...table, columns: ['h1', 'trend'], name: 'Mine' }] })])).toBe(base);
-        expect(keyOf([panel({ blocks: [{ ...table, sort: 'd7' }] })])).not.toBe(base);
-        expect(keyOf([panel({ blocks: [{ ...table, limit: 11 }] })])).not.toBe(base);
+        expect(
+            keyOf([
+                panel({
+                    blocks: [
+                        { ...list, name: 'Mine' },
+                        { ...chart, name: 'Mine' },
+                    ],
+                }),
+            ]),
+        ).toBe(base);
+        expect(keyOf([panel({ blocks: [{ ...list, rank: 'risers' }, chart] })])).not.toBe(base);
+        expect(keyOf([panel({ blocks: [{ ...list, limit: 11 }, chart] })])).not.toBe(base);
+        expect(keyOf([panel({ blocks: [list, { ...chart, range: '30d' }] })])).not.toBe(base);
     });
 });

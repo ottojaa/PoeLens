@@ -2,32 +2,24 @@ import { ValidationError, findUnknownCategories, type Game, type Panel } from '@
 import type { Kysely } from 'kysely';
 import type { Database } from '../../db/schema.js';
 
-/** The ids of items the blocks point at: an item block's, a pair's two and a chart's item and quote. */
+/** The ids of items the blocks point at: each Price block's items and its quote. */
 function toItemIds(panels: readonly Panel[]): Set<number> {
     const ids = new Set<number>();
 
     for (const block of panels.flatMap((panel) => panel.blocks)) {
-        if (block.type === 'item') ids.add(block.item);
+        if (block.type !== 'price') continue;
 
-        if (block.type === 'pair') [block.a, block.b].forEach((id) => ids.add(id));
+        block.items.forEach((id) => ids.add(id));
 
-        if (block.type === 'chart') [block.item, block.quote].forEach((id) => id !== null && ids.add(id));
+        if (block.quote !== null) ids.add(block.quote);
     }
 
     return ids;
 }
 
-/** The category ids blocks name that the game does not have: a table's category and a scope's list. */
+/** The category ids blocks name that the game does not have: those a List's scope names. */
 function findUnknownCategoryIds(game: Game, panels: readonly Panel[]): string[] {
-    const unknown = panels
-        .flatMap((panel) => panel.blocks)
-        .flatMap((block) => {
-            if (block.type === 'table') return findUnknownCategories(game, { categories: [block.category] });
-
-            if (block.type === 'movers' || block.type === 'screener') return findUnknownCategories(game, block.scope);
-
-            return [];
-        });
+    const unknown = panels.flatMap((panel) => panel.blocks).flatMap((block) => (block.type === 'list' ? findUnknownCategories(game, block.scope) : []));
 
     return [...new Set(unknown)];
 }

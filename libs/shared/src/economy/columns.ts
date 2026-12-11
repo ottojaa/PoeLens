@@ -21,3 +21,7 @@ export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDirection = 'asc' | 'desc';
 
 export const DEFAULT_SORT: { sort: SortKey; dir: SortDirection } = { sort: 'price', dir: 'desc' };
+
+/** The longest name filter and the highest minimum liquidity the economy view takes. */
+export const MAX_FILTER_LENGTH = 100;
+export const MAX_MIN_LIQUIDITY = 1_000_000_000;

@@ -4,7 +4,6 @@ import {
     DashboardDataResponseSchema,
     DashboardSchema,
     DashboardsResponseSchema,
-    TemplatesResponseSchema,
     toDataPanels,
     type AppendBlockBody,
     type CreateDashboardBody,
@@ -86,15 +85,6 @@ export function useSaveDashboard(game: Game) {
     return useMutation({
         mutationFn: ({ id, ...body }: SaveDashboardBody & { id: string }) => fetchApi('/dashboards/' + id, DashboardSchema, { method: 'PUT', json: body }),
         onSuccess: (dashboard) => queryClient.setQueryData(dashboardsKey(game), (list: DashboardsResponse | undefined) => withDashboard(list, dashboard)),
-    });
-}
-
-/** Ready-made panels of a game, with their items resolved to the ids this server knows. They change only with the data, so they are read once. */
-export function useDashboardTemplates(game: Game) {
-    return useQuery({
-        queryKey: ['dashboard-templates', game],
-        queryFn: () => fetchApi('/dashboards/templates?game=' + game, TemplatesResponseSchema),
-        staleTime: Infinity,
     });
 }
 

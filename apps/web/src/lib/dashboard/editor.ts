@@ -1,26 +1,15 @@
 import {
-    ChartBlockSchema,
     MAX_BLOCKS,
-    MAX_PANELS,
-    MoversBlockSchema,
     normalize,
-    place,
-    ScreenerBlockSchema,
-    TableBlockSchema,
     type Block,
-    type ChartBlock,
     type Dashboard,
     type HeadingBlock,
-    type ItemBlock,
-    type MoversBlock,
-    type NoteBlock,
-    type PairBlock,
+    type ListBlock,
     type Panel,
-    type PanelTemplate,
-    type ScreenerBlock,
-    type TableBlock,
+    type PriceBlock,
+    type TextBlock,
 } from '@poelens/shared';
-import { produce } from 'immer';
+import { produce, type Draft as Mutable } from 'immer';
 
 /** What an edit changes: the dashboard's name and its panels. The revision and position stay with the stored dashboard. */
 export interface Draft {
@@ -30,14 +19,9 @@ export interface Draft {
 
 export type PanelPatch = Partial<Pick<Panel, 'title' | 'unit' | 'hideOnPhone'>>;
 
-export type BlockPatch = Partial<Pick<ItemBlock, 'name' | 'display' | 'item'>> &
-    Partial<Pick<PairBlock, 'a' | 'b'>> &
-    Partial<Pick<NoteBlock, 'markdown'>> &
-    Partial<Pick<HeadingBlock, 'text'>> &
-    Partial<Omit<TableBlock, 'id' | 'type' | 'v'>> &
-    Partial<Omit<MoversBlock, 'id' | 'type' | 'v'>> &
-    Partial<Omit<ScreenerBlock, 'id' | 'type' | 'v'>> &
-    Partial<Pick<ChartBlock, 'quote' | 'range'>>;
+type Settings<T> = Partial<Omit<T, 'id' | 'type' | 'v'>>;
+
+export type BlockPatch = Settings<PriceBlock> | Settings<ListBlock> | Settings<TextBlock> | Settings<HeadingBlock>;
 
 export type DraftAction =
     | { type: 'reset'; draft: Draft }
@@ -47,120 +31,111 @@ export type DraftAction =
     | { type: 'addPanel'; panel: Panel }
     | { type: 'removePanel'; id: string }
     | { type: 'patchPanel'; id: string; patch: PanelPatch }
-    | { type: 'addBlock'; panelId: string; block: Block }
-    | { type: 'patchBlock'; panelId: string; blockId: string; patch: BlockPatch }
-    | { type: 'removeBlock'; panelId: string; blockId: string }
-    | { type: 'moveBlock'; panelId: string; from: number; to: number };
-
-/** The size a new panel starts at, in grid columns and rows. */
-export const NEW_PANEL_SIZE = { w: 6, h: 10 } as const;
+    /** Puts blocks into a panel before `index` (its length appends). */
+    | { type: 'insertBlocks'; panelId: string; index: number; blocks: Block[] }
+    /** Puts blocks where one block was: a line that becomes a heading, or a "/" line that becomes the block picked. */
+    | { type: 'replaceBlock'; blockId: string; blocks: Block[] }
+    | { type: 'patchBlock'; blockId: string; patch: BlockPatch }
+    | { type: 'removeBlock'; blockId: string }
+    /** Moves a block before `index` of a panel, the same one or another. */
+    | { type: 'moveBlock'; blockId: string; panelId: string; index: number }
+    /** Joins a line of text onto the line above it, which must be text too. */
+    | { type: 'mergeUp'; blockId: string };
 
 export function toDraft(dashboard: Pick<Dashboard, 'name' | 'panels'>): Draft {
     return { name: dashboard.name, panels: dashboard.panels };
 }
 
-/** A fresh id for a panel or block: unique within a dashboard in practice, and valid for the schema. */
-export function newId(prefix: string): string {
-    return prefix + '-' + crypto.randomUUID().replace(/-/g, '').slice(0, 10);
+/** Whether a panel can take `count` more blocks. */
+export function hasRoomForBlock(panel: Pick<Panel, 'blocks'>, count = 1): boolean {
+    return panel.blocks.length + count <= MAX_BLOCKS;
 }
 
-/** An empty panel at the bottom of the grid, or undefined when the dashboard already holds as many as it can. */
-export function newPanel(panels: readonly Panel[]): Panel | undefined {
-    if (panels.length >= MAX_PANELS) return undefined;
+/** Where a block is: its panel and its index there. */
+export function findBlock(panels: readonly Panel[], blockId: string): { panel: Panel; index: number } | undefined {
+    for (const panel of panels) {
+        const index = panel.blocks.findIndex((block) => block.id === blockId);
 
-    return { id: newId('panel'), title: 'New panel', ...place(panels, NEW_PANEL_SIZE), hideOnPhone: false, unit: null, blocks: [] };
+        if (index >= 0) return { panel, index };
+    }
+
+    return undefined;
 }
 
-/**
- * A template's panel as a new panel at the bottom of the grid: its own id and block ids, so the same template can be
- * added twice. Undefined when the dashboard already holds as many panels as it can.
- */
-export function fromTemplate(template: Pick<PanelTemplate, 'panel'>, panels: readonly Panel[]): Panel | undefined {
-    if (panels.length >= MAX_PANELS) return undefined;
+function locate(draft: Mutable<Draft>, blockId: string): { panel: Mutable<Panel>; index: number } | undefined {
+    for (const panel of draft.panels) {
+        const index = panel.blocks.findIndex((block) => block.id === blockId);
 
-    const { panel } = template;
+        if (index >= 0) return { panel, index };
+    }
 
-    return {
-        ...panel,
-        id: newId('panel'),
-        ...place(panels, { w: panel.w, h: panel.h }),
-        blocks: panel.blocks.map((block) => ({ ...block, id: newId('b') })),
-    };
+    return undefined;
 }
 
-export function newItemBlock(item: number): ItemBlock {
-    return { id: newId('b'), type: 'item', v: 1, item, display: 'compact' };
+function moveBlock(draft: Mutable<Draft>, blockId: string, panelId: string, index: number): void {
+    const from = locate(draft, blockId);
+    const to = draft.panels.find((panel) => panel.id === panelId);
+
+    if (!from || !to || (from.panel !== to && !hasRoomForBlock(to))) return;
+
+    const [moved] = from.panel.blocks.splice(from.index, 1);
+    // Taking the block out shifts every later block of its own panel up by one.
+    const at = from.panel === to && from.index < index ? index - 1 : index;
+
+    if (moved) to.blocks.splice(Math.min(at, to.blocks.length), 0, moved);
 }
 
-export function newPairBlock(a: number, b: number): PairBlock {
-    return { id: newId('b'), type: 'pair', v: 1, a, b };
+function mergeUp(draft: Mutable<Draft>, blockId: string): void {
+    const found = locate(draft, blockId);
+    const above = found && found.panel.blocks[found.index - 1];
+    const line = found && found.panel.blocks[found.index];
+
+    if (!found || above?.type !== 'text' || line?.type !== 'text') return;
+
+    above.markdown += line.markdown;
+    found.panel.blocks.splice(found.index, 1);
 }
 
-export function newNoteBlock(): NoteBlock {
-    return { id: newId('b'), type: 'note', v: 1, markdown: '' };
-}
+/** Applies one edit to the blocks of a draft. */
+function editBlocks(draft: Mutable<Draft>, action: Extract<DraftAction, { blockId: string } | { panelId: string }>): void {
+    switch (action.type) {
+        case 'insertBlocks': {
+            const panel = draft.panels.find((candidate) => candidate.id === action.panelId);
 
-export function newHeadingBlock(): HeadingBlock {
-    return { id: newId('b'), type: 'heading', v: 1, text: '' };
-}
+            if (panel && hasRoomForBlock(panel, action.blocks.length)) panel.blocks.splice(action.index, 0, ...action.blocks);
 
-/** A price table of a category, with every other setting at its default. */
-export function newTableBlock(category: string): TableBlock {
-    return TableBlockSchema.parse({ id: newId('b'), type: 'table', v: 1, category });
-}
+            return;
+        }
 
-/** The shape the economy page shows a category in, which a table block is built from. */
-export interface TableView {
-    sort: TableBlock['sort'];
-    dir: TableBlock['dir'];
-    q: string;
-    min: number;
-    hideLow: boolean;
-    columns: readonly TableBlock['columns'][number][];
-}
+        case 'replaceBlock': {
+            const found = locate(draft, action.blockId);
 
-/** How many rows a table saved from the economy page shows. */
-export const SAVED_TABLE_ROWS = 20;
+            if (found && hasRoomForBlock(found.panel, action.blocks.length - 1)) found.panel.blocks.splice(found.index, 1, ...action.blocks);
 
-/** The price table that shows what the economy page shows now: the same category, filter, sort and columns. */
-export function toTableBlock(category: string, view: TableView): TableBlock {
-    return TableBlockSchema.parse({
-        id: newId('b'),
-        type: 'table',
-        v: 1,
-        category,
-        sort: view.sort,
-        dir: view.dir,
-        q: view.q,
-        minLiquidity: view.min,
-        hideLowConfidence: view.hideLow,
-        columns: [...view.columns],
-        limit: SAVED_TABLE_ROWS,
-    });
-}
+            return;
+        }
 
-/** Movers over every category, at the defaults. */
-export function newMoversBlock(): MoversBlock {
-    return MoversBlockSchema.parse({ id: newId('b'), type: 'movers', v: 1 });
-}
+        case 'patchBlock': {
+            const found = locate(draft, action.blockId);
 
-/** A screener over every category, at the defaults: up 20% in 3 hours, 50+ listings, 1+ divine. */
-export function newScreenerBlock(): ScreenerBlock {
-    return ScreenerBlockSchema.parse({ id: newId('b'), type: 'screener', v: 1 });
-}
+            if (found) Object.assign(found.panel.blocks[found.index]!, action.patch);
 
-/** A price chart of one item over the last 7 days. */
-export function newChartBlock(item: number): ChartBlock {
-    return ChartBlockSchema.parse({ id: newId('b'), type: 'chart', v: 1, item });
-}
+            return;
+        }
 
-/** Whether a panel can take one more block. */
-export function hasRoomForBlock(panel: Pick<Panel, 'blocks'>): boolean {
-    return panel.blocks.length < MAX_BLOCKS;
-}
+        case 'removeBlock': {
+            const found = locate(draft, action.blockId);
 
-function findPanel(draft: Draft, id: string): Panel | undefined {
-    return draft.panels.find((panel) => panel.id === id);
+            if (found) found.panel.blocks.splice(found.index, 1);
+
+            return;
+        }
+
+        case 'moveBlock':
+            return moveBlock(draft, action.blockId, action.panelId, action.index);
+        case 'mergeUp':
+            return mergeUp(draft, action.blockId);
+    }
 }
 
 /** Applies one edit. Immer keeps the previous draft untouched, so React sees a new object only where something changed. */
@@ -187,50 +162,30 @@ export function draftReducer(state: Draft, action: DraftAction): Draft {
                 return;
 
             case 'patchPanel': {
-                const panel = findPanel(draft, action.id);
+                const panel = draft.panels.find((candidate) => candidate.id === action.id);
 
                 if (panel) Object.assign(panel, action.patch);
 
                 return;
             }
 
-            case 'addBlock': {
-                const panel = findPanel(draft, action.panelId);
-
-                if (panel && hasRoomForBlock(panel)) panel.blocks.push(action.block);
-
-                return;
-            }
-
-            case 'patchBlock': {
-                const block = findPanel(draft, action.panelId)?.blocks.find((candidate) => candidate.id === action.blockId);
-
-                if (block) Object.assign(block, action.patch);
-
-                return;
-            }
-
-            case 'removeBlock': {
-                const panel = findPanel(draft, action.panelId);
-
-                if (panel) panel.blocks = panel.blocks.filter((block) => block.id !== action.blockId);
-
-                return;
-            }
-
-            case 'moveBlock': {
-                const panel = findPanel(draft, action.panelId);
-                const [moved] = panel?.blocks.splice(action.from, 1) ?? [];
-
-                if (panel && moved) panel.blocks.splice(action.to, 0, moved);
-
-                return;
-            }
+            default:
+                editBlocks(draft, action);
         }
     });
 }
 
-/** Whether the draft differs from the stored dashboard. */
+/** The draft as it is saved: lines of text left empty are dropped, as the editor's blank last line always is. */
+export function toSaved(draft: Draft): Draft {
+    return {
+        ...draft,
+        panels: draft.panels.map((panel) => ({ ...panel, blocks: panel.blocks.filter((block) => block.type !== 'text' || block.markdown.trim() !== '') })),
+    };
+}
+
+/** Whether the draft, as it would be saved, differs from the stored dashboard. */
 export function isDirty(draft: Draft, stored: Pick<Dashboard, 'name' | 'panels'>): boolean {
-    return draft.name !== stored.name || JSON.stringify(draft.panels) !== JSON.stringify(stored.panels);
+    const saved = toSaved(draft);
+
+    return saved.name !== stored.name || JSON.stringify(saved.panels) !== JSON.stringify(stored.panels);
 }

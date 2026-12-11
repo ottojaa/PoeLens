@@ -1,25 +1,20 @@
 import type { Block } from './blocks.js';
 import type { GridRect } from './grid.js';
 
+/** How many grid rows each item of a Price block takes, by display. */
+const PRICE_ROWS = { row: 2, card: 3, chart: 4 } as const;
+
 /**
- * How big a panel is when a block is its first: wide enough for the block's layout, and as tall as its rows. A table's
- * height follows its row count, so a short table does not leave an empty panel.
+ * How big a panel is when a block is its first: wide enough for the block's layout, and as tall as its rows. A list's
+ * height follows its row count, so a short list does not leave an empty panel.
  */
 export function toNewPanelSize(block: Block): Pick<GridRect, 'w' | 'h'> {
     switch (block.type) {
-        case 'table':
-            return { w: 5, h: 5 + Math.min(block.limit, 20) };
-        case 'movers':
-            return { w: 5, h: 5 + 3 * Math.min(block.limit, 6) };
-        case 'screener':
-            return { w: 4, h: 4 + 2 * Math.min(block.limit, 8) };
-        case 'chart':
-            return { w: 4, h: 8 };
-        case 'item':
-            return block.display === 'card' ? { w: 3, h: 6 } : { w: 3, h: 4 };
-        case 'pair':
-            return { w: 4, h: 4 };
-        case 'note':
+        case 'list':
+            return block.rank === 'risers_and_fallers' ? { w: 6, h: 5 + Math.min(block.limit, 20) } : { w: 4, h: 4 + Math.min(block.limit, 20) };
+        case 'price':
+            return { w: 4, h: 2 + PRICE_ROWS[block.display] * Math.min(block.items.length, 8) };
+        case 'text':
             return { w: 3, h: 6 };
         case 'heading':
             return { w: 4, h: 3 };

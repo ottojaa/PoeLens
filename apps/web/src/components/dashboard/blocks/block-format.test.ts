@@ -1,54 +1,51 @@
+import type { ListBlock } from '@poelens/shared';
 import { describe, expect, it } from 'vitest';
-import { toChartTitle, toMoversTitle, toScreenerRule, toTableTitle } from './block-format';
+import { toChartTitle, toListChips, toListTitle, toPairName } from './block-format';
 
-const table = { name: undefined, category: 'UniqueArmours', minLiquidity: 20, sort: 'd7' } as const;
+const list: Omit<ListBlock, 'id' | 'type' | 'v' | 'limit'> = {
+    name: undefined,
+    scope: { categories: ['Ritual'] },
+    rank: 'price',
+    window: '24h',
+    minListings: 0,
+    minValue: 0,
+    minValueUnit: 'divine',
+    minChangePct: 0,
+};
 
-describe('toTableTitle', () => {
-    it('names the category, the liquidity floor and the sort', () => {
-        expect(toTableTitle('poe2', table)).toBe('Unique armour · 20+ listings · by 7 days');
-    });
-
-    it('leaves out a floor of zero, and calls an exchange floor traded value', () => {
-        expect(toTableTitle('poe2', { ...table, minLiquidity: 0 })).toBe('Unique armour · by 7 days');
-        expect(toTableTitle('poe2', { ...table, category: 'Currency' })).toBe('Currency · 20+ div traded · by 7 days');
+describe('toListTitle', () => {
+    it('names the scope and the ranking, with the window for a rise or fall', () => {
+        expect(toListTitle('poe2', list)).toBe('Ritual · by price');
+        expect(toListTitle('poe2', { ...list, rank: 'risers' })).toBe('Ritual · risers · 24 h');
+        expect(toListTitle('poe2', { ...list, scope: { group: 'uniques' }, rank: 'risers_and_fallers', window: '7d' })).toBe(
+            'All uniques · risers and fallers · 7 days',
+        );
     });
 
     it('is the block name when it has one', () => {
-        expect(toTableTitle('poe2', { ...table, name: 'Robes' })).toBe('Robes');
+        expect(toListTitle('poe2', { ...list, name: 'Omens' })).toBe('Omens');
     });
 });
 
-describe('toMoversTitle', () => {
-    it('reads "Movers · scope · window"', () => {
-        expect(toMoversTitle('poe2', { name: undefined, scope: { group: 'uniques' }, window: '24h' })).toBe('Movers · all uniques · 24 h');
-        expect(toMoversTitle('poe2', { name: undefined, scope: { categories: ['Currency'] }, window: '7d' })).toBe('Movers · Currency · 7 days');
+describe('toListChips', () => {
+    it('shows only the filters that are on', () => {
+        expect(toListChips(list)).toEqual([]);
+        expect(toListChips({ ...list, minListings: 1200, minValue: 2.5, minValueUnit: 'exalted' })).toEqual(['1,200+ listings', '2.5+ ex']);
+    });
+
+    it('shows the move threshold for a rise or fall only', () => {
+        expect(toListChips({ ...list, minChangePct: 10 })).toEqual([]);
+        expect(toListChips({ ...list, rank: 'fallers', minChangePct: 10 })).toEqual(['10%+ move']);
     });
 });
 
-describe('toScreenerRule', () => {
-    const rule = { direction: 'up', minChangePct: 20, windowHours: 3, minLiquidity: 50, minDivine: 1 } as const;
+describe('pair and chart names', () => {
+    const chaos = { name: 'Chaos Orb' };
+    const vaal = { name: 'Vaal Orb' };
 
-    it('lists the change, the listings and the floor in divine', () => {
-        expect(toScreenerRule(rule)).toEqual(['+20% in 3 h', '50+ listings', '1+ div']);
-    });
-
-    it('shows a fall with a minus, and drops the limits that are off', () => {
-        expect(toScreenerRule({ ...rule, direction: 'down', minLiquidity: 0, minDivine: null })).toEqual(['−20% in 3 h']);
-        expect(toScreenerRule({ ...rule, minChangePct: 12.5, minDivine: 0 })).toEqual(['+12.5% in 3 h', '50+ listings']);
-    });
-});
-
-describe('toChartTitle', () => {
-    const item = { id: 1, name: 'Original Sin', baseType: null, category: 'UniqueJewels', icon: null };
-    const quote = { id: 2, name: 'Divine Orb', baseType: null, category: 'Currency', icon: null };
-
-    it('names the item and the range', () => {
-        expect(toChartTitle({ name: undefined, range: '7d' }, { item, quote: null })).toBe('Original Sin · 7 days');
-        expect(toChartTitle({ name: undefined, range: 'league' }, { item, quote })).toBe('Original Sin / Divine Orb · this league');
-    });
-
-    it('falls back to "Chart" before its data arrives, and to the block name', () => {
-        expect(toChartTitle({ name: undefined, range: '24h' }, undefined)).toBe('Chart · 24 hours');
-        expect(toChartTitle({ name: 'Mine', range: '30d' }, { item, quote: null })).toBe('Mine · 30 days');
+    it('reads "A in B"', () => {
+        expect(toPairName(chaos, vaal)).toBe('Chaos Orb in Vaal Orb');
+        expect(toChartTitle(chaos, vaal, '7d')).toBe('Chaos Orb in Vaal Orb · 7 days');
+        expect(toChartTitle(chaos, null, 'league')).toBe('Chaos Orb · this league');
     });
 });

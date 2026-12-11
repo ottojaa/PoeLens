@@ -14,7 +14,8 @@ export const BlockIdSchema = z
 
 /** The longest display name a block can carry. */
 export const MAX_BLOCK_NAME = 60;
-export const MAX_NOTE_LENGTH = 4000;
+/** The longest a text block's markdown can be. */
+export const MAX_TEXT_LENGTH = 4000;
 export const MAX_HEADING_LENGTH = 80;
 
 /** What every block carries: its id and the version of its own schema. */

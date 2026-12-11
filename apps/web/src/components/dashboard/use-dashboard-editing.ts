@@ -2,16 +2,14 @@ import type { Dashboard } from '@poelens/shared';
 import { useReducer, useState } from 'react';
 import { toast } from 'sonner';
 import { toCurrentDashboard, useSaveDashboard } from '@/lib/api/dashboards';
-import { draftReducer, isDirty, toDraft } from '@/lib/dashboard/editor';
+import { draftReducer, isDirty, toDraft, toSaved } from '@/lib/dashboard/editor';
 import { GAME } from '@/lib/economy/use-economy-context';
-import type { EditLevel } from './edit/EditBar';
+
+/** Editing the panels' content in place, or arranging them on the grid. */
+export type EditMode = 'content' | 'arrange';
 
 interface EditState {
-    level: EditLevel;
-    /** The panel whose content is open (Content level), or the one last opened. */
-    panelId: string | undefined;
-    /** The block whose settings are open in the Content sheet, outlined on the panel. */
-    openBlockId: string | undefined;
+    mode: EditMode;
     /**
      * The dashboard as it was when the edit began. Done saves against this revision, not the live list's: that list
      * refetches on window focus, and a newer revision from another tab would turn Done into a silent overwrite.
@@ -29,14 +27,16 @@ export function useDashboardEditing(active: Dashboard, reload: () => void) {
     const [draft, dispatch] = useReducer(draftReducer, active, toDraft);
     const [conflict, setConflict] = useState<Dashboard | undefined>(undefined);
 
-    const begin = (panelId?: string) => {
+    const begin = () => {
         dispatch({ type: 'reset', draft: toDraft(active) });
-        setEdit({ level: panelId ? 'content' : 'layout', panelId, openBlockId: undefined, base: active });
+        setEdit({ mode: 'content', base: active });
     };
 
-    const send = (revision: number) =>
+    const send = (revision: number) => {
+        const saved = toSaved(draft);
+
         save.mutate(
-            { id: active.id, revision, name: draft.name, panels: draft.panels },
+            { id: active.id, revision, name: saved.name, panels: saved.panels },
             {
                 onSuccess: () => {
                     setConflict(undefined);
@@ -51,6 +51,7 @@ export function useDashboardEditing(active: Dashboard, reload: () => void) {
                 },
             },
         );
+    };
 
     return {
         edit,
@@ -59,9 +60,7 @@ export function useDashboardEditing(active: Dashboard, reload: () => void) {
         saving: save.isPending,
         conflict,
         begin,
-        setLevel: (level: EditLevel) => setEdit((previous) => previous && { ...previous, level, openBlockId: undefined }),
-        setOpenBlock: (openBlockId: string | undefined) => setEdit((previous) => previous && { ...previous, openBlockId }),
-        openContent: (panelId: string) => setEdit((previous) => previous && { ...previous, level: 'content', panelId, openBlockId: undefined }),
+        setMode: (mode: EditMode) => setEdit((previous) => previous && { ...previous, mode }),
         cancel: () => setEdit(null),
         done: () => (!edit || !isDirty(draft, edit.base) ? setEdit(null) : send(edit.base.revision)),
         overwrite: () => conflict && send(conflict.revision),

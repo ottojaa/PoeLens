@@ -13,7 +13,7 @@ import { GAME, useEconomyContext } from '@/lib/economy/use-economy-context';
 import { formatRates, toRates } from '@/lib/economy/rates';
 import { formatAgo } from '@/lib/format';
 import { useMediaQuery } from '@/lib/use-media-query';
-import { toTableBlock } from '@/lib/dashboard/editor';
+import { toListBlock } from '@/lib/dashboard/new-blocks';
 import { AddToDashboard } from './AddToDashboard';
 import { EconomyCards, SortControl } from './EconomyCards';
 import { EconomyTable } from './EconomyTable';
@@ -140,7 +140,7 @@ function CategoryView({ category, view }: { category: Category; view: EconomyVie
                 meta={meta}
                 hideLow={view.hideLow}
                 onHideLow={navigation.setHideLow}
-                action={<AddToDashboard block={toTableBlock(category.id, view)} title={category.label} />}
+                action={<AddToDashboard block={toListBlock(category.id, view)} title={category.label} />}
             />
             <EconomyToolbar view={view} liquidityLabel={liquidityLabel} onChange={navigation.change} />
             {!isWide && <SortControl sort={{ key: view.sort, direction: view.dir }} liquidityLabel={liquidityLabel} onSort={navigation.sortBy} />}
