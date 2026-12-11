@@ -26,6 +26,7 @@
                     "apps/backend/src/db/migrate.ts",
                     "apps/backend/src/collector/collect.ts",
                     "apps/backend/src/collector/reparse.ts",
+                    "apps/backend/src/collector/game-data/load.ts",
                     "apps/backend/src/services/auth/bootstrap-admin.ts"
                 ],
                 "tsConfig": "apps/backend/tsconfig.app.json",
@@ -96,6 +97,12 @@
             "executor": "nx:run-commands",
             "options": {
                 "command": "npx tsx apps/backend/src/collector/collect.ts"
+            }
+        },
+        "game-data": {
+            "executor": "nx:run-commands",
+            "options": {
+                "command": "npx tsx apps/backend/src/collector/game-data/load.ts"
             }
         },
         "bootstrap-admin": {

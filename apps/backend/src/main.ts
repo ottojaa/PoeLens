@@ -4,6 +4,7 @@ import { SERVER_OPTIONS } from './app/server-options.js';
 import { env } from './config/env.js';
 import { checkDbConnection } from './db/health-probe.js';
 import { closeDb, db } from './db/kysely.js';
+import { startGameData } from './collector/game-data/start.js';
 import { startCollector } from './collector/start.js';
 
 const LOGGER_BY_ENV = {
@@ -27,6 +28,7 @@ async function main(): Promise<void> {
     server.register(app);
 
     let stopCollector: (() => Promise<void>) | undefined;
+    let stopGameData: (() => Promise<void>) | undefined;
 
     for (const signal of ['SIGINT', 'SIGTERM'] as const) {
         process.on(signal, async () => {
@@ -34,6 +36,7 @@ async function main(): Promise<void> {
             await server.close();
             // Before the database closes: a cycle in flight is still writing.
             await stopCollector?.();
+            await stopGameData?.();
             await closeDb();
             process.exit(0);
         });
@@ -48,6 +51,11 @@ async function main(): Promise<void> {
     if (env.COLLECTOR_ENABLED) {
         stopCollector = startCollector({ db, log: server.log });
         server.log.info('Price collector enabled');
+    }
+
+    if (env.GAME_DATA_ENABLED) {
+        stopGameData = startGameData({ db, log: server.log });
+        server.log.info('Game data check enabled');
     }
 
     if (dbUp) server.log.info('Database connection established');

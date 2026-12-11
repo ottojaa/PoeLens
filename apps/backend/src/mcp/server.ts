@@ -5,17 +5,21 @@ import type { Principal } from '../services/api-tokens/index.js';
 import type { ToolContext } from './context.js';
 import { registerDashboardTools } from './tools/dashboards.js';
 import { registerDraftTools, type PanelDraft } from './tools/draft.js';
+import { registerGameCampaignTools } from './tools/game-campaign.js';
+import { registerGameDataTools } from './tools/game-data.js';
 import { registerMoverTools } from './tools/movers.js';
 import { registerPriceTools } from './tools/prices.js';
 import { registerWatchlistTools } from './tools/watchlist.js';
 
 const INSTRUCTIONS = [
-    "PoeLens: Path of Exile economy prices (from poe.ninja), the caller's own watchlist, and the caller's dashboards.",
+    "PoeLens: Path of Exile economy prices (from poe.ninja), the caller's own watchlist and dashboards, and Path of Exile 2 game data.",
     'Items can be given by name or by numeric id. Defaults: game poe2, league current, unit auto.',
     'Writes (watch_item, unwatch_item and the dashboard writes) only take an exact item name or id; when an answer says "Did you mean", ask the user which one before trying again, or use search_items to find the exact name.',
     'Dashboards are tabs of panels; a panel holds blocks of four types: price (items, each priced in the panel unit or in another item, as rows, cards or charts), list (a category ranked by price or by how far prices rose or fell), text (one line of markdown, links included) and heading.',
     'To change a dashboard: list_dashboards for its id and revision, get_panel for block ids, then create_panel, add_blocks, update_block, remove_block or move_block with that revision.',
     'Each write answers with the new revision; a write on an old revision is refused, because the dashboard changed elsewhere: read it again and redo the change.',
+    "PoeLens also has Path of Exile 2 game data read from the current patch's own files: gems (tier, tags, weapon, required level), campaign quest rewards, areas and ascendancy passives (get_gem, find_gems, get_gem_acquisition, get_quest_rewards, get_ascendancy, search_game_data).",
+    'Prefer it over what you remember about PoE2, which may predate the patch: every answer names the patch it comes from, and parts marked inferred or not in the data should be passed on as such.',
 ].join(' ');
 
 const DRAFT_INSTRUCTIONS = [
@@ -44,6 +48,8 @@ export function createMcpServer(options: McpServerOptions): McpServer {
     registerPriceTools(server, ctx);
     registerMoverTools(server, ctx);
     registerWatchlistTools(server, ctx);
+    registerGameDataTools(server, ctx);
+    registerGameCampaignTools(server, ctx);
     registerDashboardTools(server, ctx);
 
     return server;

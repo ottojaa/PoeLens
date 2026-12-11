@@ -56,6 +56,13 @@ const envSchema = z
         DESCRIBE_OWNER_EMAIL: optional(z.string().trim().toLowerCase().email()),
         // The Claude Code executable: on PATH in the production image; tests point it at a stub.
         CLAUDE_BIN: z.string().min(1).default('claude'),
+
+        // Game data: a daily check for a new PoE2 patch, which then reads the game's tables from GGG's patch CDN. Off
+        // unless switched on (production only), so boots, `nx serve` and tests never download the game's files.
+        GAME_DATA_ENABLED: z
+            .enum(['true', 'false'])
+            .default('false')
+            .transform((value) => value === 'true'),
     })
     .superRefine((value, ctx) => {
         if (value.NODE_ENV === 'production' && !value.DATABASE_URL) {
