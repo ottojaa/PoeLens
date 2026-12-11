@@ -10,15 +10,18 @@ import { UnitMark } from './blocks/UnitMark';
 /** Read, or placed on the grid (Arrange). Content is edited by `EditablePanel` instead. */
 export type PanelMode = 'view' | 'layout';
 
-/** The panel's fixed unit, when it has one: the tile and the name, e.g. "E Exalted". */
+/** The panel's fixed unit, when it has one: the tile and the name, e.g. "E Exalted"; the tile alone in a narrow panel. */
 function UnitPill({ unit }: { unit: NonNullable<PanelModel['unit']> }) {
     return (
         <span
-            className="border-input text-muted-foreground flex shrink-0 items-center gap-1.5 rounded-full border py-0.5 pr-2 pl-1 text-[11px] font-semibold"
+            className={cn(
+                'border-input text-muted-foreground flex shrink-0 items-center gap-1.5 rounded-full border py-0.5 pr-2 pl-1 text-[11px] font-semibold',
+                unit !== 'auto' && '@max-[260px]/header:pr-1',
+            )}
             title={unit === 'auto' ? 'Prices in this panel read in the unit that suits each' : 'Prices in this panel are in ' + unit}
         >
             {unit !== 'auto' && <UnitMark unit={unit} />}
-            <span className="capitalize">{unit}</span>
+            <span className={cn('capitalize', unit !== 'auto' && '@max-[260px]/header:hidden')}>{unit}</span>
         </span>
     );
 }
@@ -74,7 +77,8 @@ export function Panel({
             )}
         >
             {mode === 'layout' && bar}
-            <div className="flex min-h-[30px] shrink-0 items-center gap-2 pt-2.5 pr-2 pb-1 pl-4">
+            {/* A container, so a narrow panel shows its unit as the tile alone before its title loses its room. */}
+            <div className="@container/header flex min-h-[30px] shrink-0 items-center gap-2 pt-2.5 pr-2 pb-1 pl-4">
                 <h2 className="m-0 min-w-0 flex-1 truncate text-[15px] font-semibold tracking-tight">
                     {panel.title || (mode === 'view' ? '' : 'Untitled panel')}
                 </h2>
