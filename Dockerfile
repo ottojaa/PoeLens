@@ -50,4 +50,5 @@ EXPOSE 3100
 # One-off commands run from this image (see scripts/deploy.sh):
 #   node apps/backend/dist/apps/backend/src/db/migrate.js
 #   node apps/backend/dist/apps/backend/src/services/auth/bootstrap-admin.js   (prints the first admin's invite)
+#   node apps/backend/dist/apps/backend/src/collector/game-data/load.js        (loads PoE2 game data now; --force reloads)
 CMD ["node", "apps/backend/dist/main.js"]

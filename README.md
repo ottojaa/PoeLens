@@ -195,6 +195,8 @@ docker compose -f docker-compose.prod.yml --env-file .env.production ps
 The build also emits `reparse.js` next to `migrate.js` (`apps/backend/dist/apps/backend/src/db/`) once the collector has one. Run it the way deploys run migrations:
 `docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps backend node apps/backend/dist/apps/backend/src/db/reparse.js`.
 
+PoE2 game data for the MCP tools (gems, quest rewards, areas, ascendancies) loads by itself when `GAME_DATA_ENABLED=true`: a minute after the backend starts and then daily, it checks for a new patch and, when there is one, reads the game's tables from GGG's patch CDN (about 230 MB, and about 600 MB of memory for a minute). To load now, for example the first time: `docker exec poelens-backend node apps/backend/dist/apps/backend/src/collector/game-data/load.js` (add `--force` to reload the same patch). It prints what it loaded, or why it kept the previous data; `get_game_data_version` over MCP shows the patch in use.
+
 To give the database more memory or CPUs than the first start tuned it for (`TS_TUNE_MEMORY`, `TS_TUNE_NUM_CPUS` are read only when the volume is first created), run `docker exec poelens-postgres timescaledb-tune --yes --memory 4GB --cpus 4 --conf-path /var/lib/postgresql/data/postgresql.conf`, then `docker restart poelens-postgres`.
 
 ### Restoring a backup
