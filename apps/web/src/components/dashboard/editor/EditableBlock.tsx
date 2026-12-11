@@ -6,23 +6,22 @@ import { isRuled } from '@/lib/dashboard/text-lines';
 import { cn } from '@/lib/utils';
 import { BlockFrame } from '../blocks/BlockFrame';
 import { BlockBody } from '../blocks/BlockView';
-import { ANCHOR_ATTRIBUTE, useEditor } from './editor-context';
+import { ANCHOR_ATTRIBUTE, toDataBlockId, toGripId, toPlusId, useEditor } from './editor-context';
 import { HeadingLine, TextLine } from './TextLine';
 import { useBlockActions, useFocusRequest } from './use-block-actions';
 
 /** The data type a dragged block carries, so a drop of anything else (a file, a link) is ignored. */
 export const BLOCK_DRAG_TYPE = 'application/x-poelens-block';
 
-/** The id a block's drag handle answers to as a focus target. */
-const toGripId = (blockId: string) => 'grip:' + blockId;
-
 /** The "+" and the drag handle to the left of a block, shown while the pointer is over it or a control in it has focus. */
 function Gutter({ panel, index, block, open }: { panel: Panel; index: number; block: Block; open: boolean }) {
     const { setPopover, requestFocus, dispatch, setDragging, setDropTarget } = useEditor();
     const { place } = useBlockActions();
+    const plus = useRef<HTMLButtonElement>(null);
     const grip = useRef<HTMLButtonElement>(null);
     const isLine = block.type === 'text' || block.type === 'heading';
 
+    useFocusRequest(toPlusId(block.id), () => plus.current?.focus());
     useFocusRequest(toGripId(block.id), () => grip.current?.focus());
 
     /** "+" puts a "/" line under the block with the picker open on it; picking nothing takes the line away again. */
@@ -78,6 +77,7 @@ function Gutter({ panel, index, block, open }: { panel: Panel; index: number; bl
             )}
         >
             <button
+                ref={plus}
                 type="button"
                 aria-label="Add a block below"
                 title="Add a block below"
@@ -112,10 +112,14 @@ function Gutter({ panel, index, block, open }: { panel: Panel; index: number; bl
 /** A Price or List block as it reads, which opens its settings when clicked. Its rows are not links while editing. */
 function DataBlock({ block, open }: { block: Block; open: boolean }) {
     const { data, setPopover } = useEditor();
+    const self = useRef<HTMLDivElement>(null);
     const openSettings = () => setPopover(open ? null : { kind: 'settings', blockId: block.id });
+
+    useFocusRequest(toDataBlockId(block.id), () => self.current?.focus());
 
     return (
         <div
+            ref={self}
             role="button"
             tabIndex={0}
             aria-label={'Set up this ' + block.type + ' block'}

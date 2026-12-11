@@ -35,15 +35,16 @@ function UnitMenu({ panel }: { panel: Panel }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
+                {/* In a narrow panel the pill drops its arrow and padding first, so the title keeps its room. */}
                 <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-6 shrink-0 gap-1 rounded-full px-1.5 text-[11px]"
+                    className="h-6 shrink-0 gap-1 rounded-full px-1.5 text-[11px] @max-[260px]/header:has-[>svg]:px-1"
                     aria-label={'Prices in this panel are in ' + unit}
                 >
-                    {unit === 'auto' ? <span className="px-0.5 font-semibold">Auto</span> : <UnitMark unit={unit} />}
-                    <ChevronDown aria-hidden="true" className="text-muted-foreground size-3" />
+                    {unit === 'auto' ? <span className="px-0.5 font-semibold @max-[260px]/header:px-0">Auto</span> : <UnitMark unit={unit} />}
+                    <ChevronDown aria-hidden="true" className="text-muted-foreground size-3 @max-[260px]/header:hidden" />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
@@ -72,7 +73,13 @@ function PanelMenu({ panel }: { panel: Panel }) {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" className="text-muted-foreground size-7 shrink-0" aria-label={'More for ' + label}>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground size-7 shrink-0 @max-[260px]/header:size-6"
+                    aria-label={'More for ' + label}
+                >
                     <MoreHorizontal aria-hidden="true" />
                 </Button>
             </DropdownMenuTrigger>
@@ -105,34 +112,36 @@ export function PanelHeader({ panel, action }: { panel: Panel; action?: ReactNod
     useFocusRequest(toTitleId(panel.id), () => input.current?.focus());
 
     return (
-        // A container, so a narrow panel drops the "Hidden on phone" pill before its title loses its room.
-        <div className="@container/header flex min-h-[30px] shrink-0 items-center gap-2 pt-2.5 pr-2 pb-1 pl-4">
-            <input
-                ref={input}
-                value={panel.title}
-                maxLength={MAX_PANEL_TITLE}
-                spellCheck={false}
-                aria-label="Panel title"
-                placeholder="Untitled panel"
-                onChange={(event) => dispatch({ type: 'patchPanel', id: panel.id, patch: { title: event.target.value } })}
-                onKeyDown={(event) => {
-                    if (event.key === 'Escape') return event.currentTarget.blur();
+        // A container, so a narrow panel drops the "Hidden on phone" pill and slims its buttons before its title loses its room.
+        <div className="@container/header shrink-0">
+            <div className="flex min-h-[30px] items-center gap-2 pt-2.5 pr-2 pb-1 pl-4 @max-[260px]/header:gap-1 @max-[260px]/header:pr-1.5 @max-[260px]/header:pl-3">
+                <input
+                    ref={input}
+                    value={panel.title}
+                    maxLength={MAX_PANEL_TITLE}
+                    spellCheck={false}
+                    aria-label="Panel title"
+                    placeholder="Untitled panel"
+                    onChange={(event) => dispatch({ type: 'patchPanel', id: panel.id, patch: { title: event.target.value } })}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Escape') return event.currentTarget.blur();
 
-                    if (event.key !== 'Enter' && event.key !== 'ArrowDown') return;
+                        if (event.key !== 'Enter' && event.key !== 'ArrowDown') return;
 
-                    event.preventDefault();
-                    requestFocus(panel.blocks[0]?.type === 'text' || panel.blocks[0]?.type === 'heading' ? panel.blocks[0].id : toEndId(panel.id), 'start');
-                }}
-                className="placeholder:text-muted-foreground/70 m-0 min-w-12 flex-1 truncate bg-transparent p-0 text-[15px] font-semibold tracking-tight outline-none"
-            />
-            {panel.hideOnPhone && (
-                <span className="border-input text-muted-foreground hidden max-w-[35%] min-w-0 truncate rounded-full border px-1.5 text-[11px] font-semibold @[300px]/header:inline">
-                    Hidden on phone
-                </span>
-            )}
-            <UnitMenu panel={panel} />
-            {action}
-            <PanelMenu panel={panel} />
+                        event.preventDefault();
+                        requestFocus(panel.blocks[0]?.type === 'text' || panel.blocks[0]?.type === 'heading' ? panel.blocks[0].id : toEndId(panel.id), 'start');
+                    }}
+                    className="placeholder:text-muted-foreground/70 m-0 min-w-10 flex-1 truncate bg-transparent p-0 text-[15px] font-semibold tracking-tight outline-none"
+                />
+                {panel.hideOnPhone && (
+                    <span className="border-input text-muted-foreground hidden max-w-[35%] min-w-0 truncate rounded-full border px-1.5 text-[11px] font-semibold @[300px]/header:inline">
+                        Hidden on phone
+                    </span>
+                )}
+                <UnitMenu panel={panel} />
+                {action}
+                <PanelMenu panel={panel} />
+            </div>
         </div>
     );
 }

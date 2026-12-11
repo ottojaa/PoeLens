@@ -87,22 +87,24 @@ function Figure({ entry }: { entry: PricePairEntry }) {
 
 /**
  * One item priced in another: how many B one A buys, named "A in B", with its 24 hour change and, in a wide panel, a
- * week's trend. The name wraps to a second line rather than being cut.
+ * week's trend. The name wraps to a second line rather than being cut. In a narrow panel the name moves under the
+ * figure and the change, so it keeps a full line; where even the figure and the change do not fit side by side, the
+ * change takes a line of its own.
  */
 export function PairRow({ entry }: { entry: PricePairEntry }) {
     const name = toPairName(entry.a, entry.b);
 
     return (
-        <ItemLink item={entry.a} className="flex items-center gap-x-3">
+        <ItemLink item={entry.a} className="flex items-center gap-x-3 @max-[260px]:flex-wrap @max-[260px]:gap-y-1">
             <Figure entry={entry} />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 @max-[260px]:order-last @max-[260px]:basis-full">
                 <span className="text-muted-foreground line-clamp-2 text-[13px] leading-snug">{name}</span>
                 {entry.lowConfidence && <LowConfidence />}
             </span>
             <span className="hidden shrink-0 @min-[360px]:block">
                 <Sparkline points={entry.sparkline} change={entry.h24} width={64} height={24} />
             </span>
-            <Change percent={entry.h24} className="min-w-[58px] shrink-0 text-right text-[13px]" />
+            <Change percent={entry.h24} className="min-w-[58px] shrink-0 text-right text-[13px] @max-[260px]:ml-auto @max-[260px]:min-w-0" />
         </ItemLink>
     );
 }

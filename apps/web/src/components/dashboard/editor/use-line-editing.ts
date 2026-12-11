@@ -100,7 +100,7 @@ export function useLineEditing(line: LineRef) {
 
         const entry = entries[picker.selected];
 
-        if (entry) pick(entry.type, picker.anchorId, picker.target);
+        if (entry) pick(entry.type, picker);
 
         return true;
     };
@@ -157,7 +157,8 @@ export function useLineEditing(line: LineRef) {
 
         if (event.key === 'Backspace' && atStart && joinUp(value)) return event.preventDefault();
 
-        if (event.key === 'Escape' && !picker) return event.currentTarget.blur();
+        // Escape that closed a popover (which handles it before the line does) leaves the caret where it is.
+        if (event.key === 'Escape' && !picker && !event.defaultPrevented) return event.currentTarget.blur();
 
         if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !value.includes('\n')) {
             const step = event.key === 'ArrowUp' ? -1 : 1;
