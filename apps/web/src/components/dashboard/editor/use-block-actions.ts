@@ -1,11 +1,14 @@
 import type { Block, BlockType, Panel } from '@poelens/shared';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { hasRoomForBlock } from '@/lib/dashboard/editor';
 import { newHeadingBlock, newListBlock, newPriceBlock, newTextBlock } from '@/lib/dashboard/new-blocks';
 import { toEndId, useEditor, type Caret, type InsertTarget } from './editor-context';
 
-/** Runs `focus` when the editor asks the element `id` to take focus, then marks the request done. */
+/**
+ * Runs `focus` when the editor asks the element `id` to take focus, then marks the request done. A layout effect, so
+ * the caret moves in the same commit as the keystroke that asked for it, before the next key is handled.
+ */
 export function useFocusRequest(id: string, focus: (caret: Caret) => void): void {
     const { focusRequest, clearFocus } = useEditor();
     // `focus` is a fresh closure each render; the request is what this reacts to.
@@ -13,7 +16,7 @@ export function useFocusRequest(id: string, focus: (caret: Caret) => void): void
 
     latest.current = focus;
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (focusRequest?.id !== id) return;
 
         latest.current(focusRequest.caret);

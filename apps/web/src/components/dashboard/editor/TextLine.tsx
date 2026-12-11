@@ -30,9 +30,13 @@ function focusAt(element: HTMLInputElement | HTMLTextAreaElement, caret: Caret):
  * panel's last line) is always the textarea, with its hint.
  */
 export function TextLine({ line, markdown, last }: { line: LineRef; markdown: string; last: boolean }) {
-    const [editing, setEditing] = useState(false);
+    const { focusRequest } = useEditor();
+    // A line made by a keystroke (the panel's last line taking its first letter, Enter splitting a line) mounts already
+    // asked for: it takes the caret in its first commit, before the next key arrives, or fast typing lands on the old line.
+    const requested = focusRequest?.id === line.focusId ? focusRequest.caret : null;
+    const [editing, setEditing] = useState(requested !== null);
     const input = useRef<HTMLTextAreaElement>(null);
-    const pending = useRef<Caret | null>(null);
+    const pending = useRef<Caret | null>(requested);
     const { onChange, onKeyDown, pickerOpen } = useLineEditing(line);
 
     useFocusRequest(line.focusId, (caret) => {
@@ -142,7 +146,10 @@ export function HeadingLine({ panel, index, block }: { panel: Panel; index: numb
                 onKeyDown={onKeyDown}
                 className={cn(
                     'placeholder:text-muted-foreground/60 min-w-0 bg-transparent p-0 font-semibold uppercase outline-none placeholder:normal-case placeholder:tracking-normal',
-                    block.text ? 'field-sizing-content max-w-[70%]' : 'flex-1',
+                    // An empty heading is a divider: its hint shows only while it has the caret, so a divider reads as a plain rule.
+                    block.text
+                        ? 'field-sizing-content max-w-[70%]'
+                        : 'placeholder:text-transparent focus:placeholder:text-muted-foreground/60 w-3 focus:w-auto focus:max-w-[70%] focus:field-sizing-content',
                 )}
             />
             <span aria-hidden="true" className="bg-border h-px flex-1" />

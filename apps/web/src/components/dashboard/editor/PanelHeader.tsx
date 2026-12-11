@@ -105,7 +105,8 @@ export function PanelHeader({ panel, action }: { panel: Panel; action?: ReactNod
     useFocusRequest(toTitleId(panel.id), () => input.current?.focus());
 
     return (
-        <div className="flex min-h-[30px] shrink-0 items-center gap-2 pt-2.5 pr-2 pb-1 pl-4">
+        // A container, so a narrow panel drops the "Hidden on phone" pill before its title loses its room.
+        <div className="@container/header flex min-h-[30px] shrink-0 items-center gap-2 pt-2.5 pr-2 pb-1 pl-4">
             <input
                 ref={input}
                 value={panel.title}
@@ -122,10 +123,10 @@ export function PanelHeader({ panel, action }: { panel: Panel; action?: ReactNod
                     event.preventDefault();
                     requestFocus(panel.blocks[0]?.type === 'text' || panel.blocks[0]?.type === 'heading' ? panel.blocks[0].id : toEndId(panel.id), 'start');
                 }}
-                className="placeholder:text-muted-foreground/70 m-0 min-w-0 flex-1 truncate bg-transparent p-0 text-[15px] font-semibold tracking-tight outline-none"
+                className="placeholder:text-muted-foreground/70 m-0 min-w-12 flex-1 truncate bg-transparent p-0 text-[15px] font-semibold tracking-tight outline-none"
             />
             {panel.hideOnPhone && (
-                <span className="border-input text-muted-foreground max-w-[35%] min-w-0 truncate rounded-full border px-1.5 text-[11px] font-semibold">
+                <span className="border-input text-muted-foreground hidden max-w-[35%] min-w-0 truncate rounded-full border px-1.5 text-[11px] font-semibold @[300px]/header:inline">
                     Hidden on phone
                 </span>
             )}

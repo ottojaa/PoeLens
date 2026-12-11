@@ -21,9 +21,11 @@ describe('the block picker', () => {
         expect(toPickerFilter('/' + 'x'.repeat(40))).toBeNull();
     });
 
-    it('matches names and descriptions', () => {
+    it('matches the start of a name or a keyword', () => {
         expect(filterPicker('').map((entry) => entry.type)).toEqual(['price', 'list', 'text', 'heading']);
         expect(filterPicker('LIST').map((entry) => entry.type)).toEqual(['list']);
+        expect(filterPicker('li').map((entry) => entry.type)).toEqual(['list']);
+        expect(filterPicker('ext').map((entry) => entry.type)).toEqual([]);
         expect(filterPicker('divider').map((entry) => entry.type)).toEqual(['heading']);
         expect(filterPicker('zzz')).toEqual([]);
     });

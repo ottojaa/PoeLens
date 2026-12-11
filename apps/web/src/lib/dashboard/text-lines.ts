@@ -28,21 +28,28 @@ export interface PickerEntry {
     type: BlockType;
     label: string;
     description: string;
+    /** Other words a filter can start with to find the entry. */
+    keywords: readonly string[];
 }
 
 /** The four blocks the picker offers, in its order. */
 export const PICKER_ENTRIES: readonly PickerEntry[] = [
-    { type: 'price', label: 'Price', description: 'Items as rows, cards or a chart, priced in anything' },
-    { type: 'list', label: 'List', description: 'A category ranked by price, risers or fallers' },
-    { type: 'text', label: 'Text', description: 'Notes and links, with markdown' },
-    { type: 'heading', label: 'Heading', description: 'A section title, or a divider' },
+    { type: 'price', label: 'Price', description: 'Items as rows, cards or a chart, priced in anything', keywords: ['item', 'rate', 'pair', 'chart', 'card'] },
+    {
+        type: 'list',
+        label: 'List',
+        description: 'A category ranked by price, risers or fallers',
+        keywords: ['rank', 'top', 'risers', 'fallers', 'movers', 'table'],
+    },
+    { type: 'text', label: 'Text', description: 'Notes and links, with markdown', keywords: ['note', 'markdown', 'paragraph', 'write'] },
+    { type: 'heading', label: 'Heading', description: 'A section title, or a divider', keywords: ['title', 'section', 'divider'] },
 ];
 
-/** The picker entries whose name or description holds the filter. */
+/** The picker entries whose name, or one of whose keywords, starts with the filter. */
 export function filterPicker(filter: string): PickerEntry[] {
     const wanted = filter.trim().toLowerCase();
 
-    return PICKER_ENTRIES.filter((entry) => (entry.label + ' ' + entry.description).toLowerCase().includes(wanted));
+    return PICKER_ENTRIES.filter((entry) => [entry.label.toLowerCase(), ...entry.keywords].some((word) => word.startsWith(wanted)));
 }
 
 const PICKER_STEP: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 };

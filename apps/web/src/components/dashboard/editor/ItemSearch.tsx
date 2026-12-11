@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { SEARCH_MIN_LENGTH, useCurrencyRows, useLatest, usePriceSearch } from '@/lib/api/prices';
-import { useEconomyContext } from '@/lib/economy/use-economy-context';
+import { toCategoryLabel } from '@/lib/economy/category-label';
+import { GAME, useEconomyContext } from '@/lib/economy/use-economy-context';
 import { formatPrice } from '@/lib/format';
 import { useDebouncedValue } from '@/lib/use-debounced';
 import { cn } from '@/lib/utils';
@@ -141,7 +142,6 @@ export function ItemSearch({ title, mode, exclude, unit, footnote, noneLabel, li
                     ))}
                 </ul>
             )}
-            <p className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">{searching ? 'Results' : 'Currency'}</p>
             {failed && <p className="text-destructive text-sm">Search failed. Try again.</p>}
             {empty && <p className="text-muted-foreground text-sm">No item matches “{text.trim()}”.</p>}
             <ul role="listbox" aria-label="Items" aria-multiselectable={mode === 'multi'} className="-mx-1 flex max-h-72 flex-col overflow-y-auto">
@@ -150,6 +150,9 @@ export function ItemSearch({ title, mode, exclude, unit, footnote, noneLabel, li
                         <span className="text-sm font-semibold">{noneLabel}</span>
                     </Option>
                 )}
+                <li role="presentation" className="text-muted-foreground px-1 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
+                    {searching ? 'Results' : 'Currency'}
+                </li>
                 {offered.map((item, index) => {
                     const row = prices.get(item.id);
                     const isTicked = ticked.some((other) => other.id === item.id);
@@ -165,7 +168,7 @@ export function ItemSearch({ title, mode, exclude, unit, footnote, noneLabel, li
                             <ItemIcon item={item} size="xs" />
                             <span className="flex min-w-0 flex-1 flex-col">
                                 <span className="truncate text-sm font-semibold">{item.name}</span>
-                                <span className="text-muted-foreground truncate text-xs">{item.baseType ?? item.category}</span>
+                                <span className="text-muted-foreground truncate text-xs">{item.baseType ?? toCategoryLabel(GAME, item.category)}</span>
                             </span>
                             {row && (
                                 <span className="flex shrink-0 items-center gap-1 text-xs font-semibold">
