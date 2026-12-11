@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../db/schema.js';
 import { SUPPORTED_SCHEMA_VERSION } from './dat.js';
 import { extractGameData } from './extract.js';
+import { toMismatchWarning } from './mismatch.js';
 import type { GameDataSource } from './source.js';
 import { loadCurrentSnapshot, saveSnapshot, type SnapshotIdentity, type StoredSnapshot } from './store.js';
 import { parseTables, TABLE_SPECS } from './tables.js';
@@ -59,7 +60,8 @@ async function load(options: GameDataJobOptions): Promise<GameDataJobResult> {
         };
     }
 
-    const { tables: raw, warnings } = await source.readTables(patchVersion, schema, TABLE_SPECS, signal);
+    const { tables: raw, mismatches } = await source.readTables(patchVersion, schema, TABLE_SPECS, signal);
+    const warnings = mismatches.map(toMismatchWarning);
     const parsed = parseTables(raw);
     const tree = await source.fetchTree(identity.treeVersion, signal);
     const ascendancy = toAscendancyNodes(tree);
@@ -78,7 +80,7 @@ async function load(options: GameDataJobOptions): Promise<GameDataJobResult> {
 
     if (problems.length) return { status: 'rejected', patchVersion, problems, warnings };
 
-    await saveSnapshot(db, { game: GAME, ...identity, data, tree, warnings });
+    await saveSnapshot(db, { game: GAME, ...identity, data, tree, mismatches });
 
     return { status: 'loaded', patchVersion, counts: toCounts(data), warnings };
 }

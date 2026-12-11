@@ -181,7 +181,7 @@ export interface GameDataSnapshotsTable {
     tree_version: string;
     loaded_at: Generated<Date>;
     is_current: Generated<boolean>;
-    /** Rows per table and warnings from the load, as JSON text. */
+    /** Rows per table, warnings and row-length mismatches from the load, as JSON text. */
     counts: ColumnType<unknown, string, string>;
 }
 

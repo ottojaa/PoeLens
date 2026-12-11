@@ -1,4 +1,5 @@
 import { DatError, DatSchemaSchema, findSchemaTable, readDatTable, type DatSchema } from './dat.js';
+import type { RowLengthMismatch } from './mismatch.js';
 import type { RawTables, TableSpec } from './tables.js';
 
 /**
@@ -12,8 +13,13 @@ export interface GameDataSource {
     /** The newest tag of the passive-tree export, e.g. "1.0.0". */
     fetchTreeVersion(signal?: AbortSignal): Promise<string>;
     fetchTree(version: string, signal?: AbortSignal): Promise<unknown>;
-    /** Each table's rows, with only the columns asked for. Warnings say what looked off without stopping the read. */
-    readTables(patchVersion: string, schema: DatSchema, specs: TableSpec[], signal?: AbortSignal): Promise<{ tables: RawTables; warnings: string[] }>;
+    /** Each table's rows, with only the columns asked for, and the tables whose row length the schema gets wrong. */
+    readTables(
+        patchVersion: string,
+        schema: DatSchema,
+        specs: TableSpec[],
+        signal?: AbortSignal,
+    ): Promise<{ tables: RawTables; mismatches: RowLengthMismatch[] }>;
 }
 
 /** The PoE2 patch server's current version, as a URL ending in it; a third-party service, the only machine-readable one known. */
@@ -115,7 +121,7 @@ async function readCdnTables(fetchFile: (name: string) => Promise<Uint8Array>, s
     const { FileLoader } = await import('pathofexile-dat/bundles.js');
     const loader = await FileLoader.create({ fetchFile });
     const tables: Record<string, Record<string, unknown>[]> = {};
-    const warnings: string[] = [];
+    const mismatches: RowLengthMismatch[] = [];
 
     for (const spec of specs) {
         const table = findSchemaTable(schema, spec.name);
@@ -124,11 +130,10 @@ async function readCdnTables(fetchFile: (name: string) => Promise<Uint8Array>, s
 
         const read = await readDatTable(await loader.getFileContents(`${TABLES_DIR}/${spec.name}.datc64`), table, spec.columns);
 
-        if (read.rowLengthMismatch)
-            warnings.push(`${spec.name}: rows are ${read.rowLengthMismatch.file} bytes, the schema says ${read.rowLengthMismatch.schema}`);
+        if (read.rowLengthMismatch) mismatches.push({ table: spec.name, fileBytes: read.rowLengthMismatch.file, schemaBytes: read.rowLengthMismatch.schema });
 
         tables[spec.name] = read.rows;
     }
 
-    return { tables: tables as RawTables, warnings };
+    return { tables: tables as RawTables, mismatches };
 }
