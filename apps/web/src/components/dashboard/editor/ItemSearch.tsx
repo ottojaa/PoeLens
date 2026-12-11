@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { SEARCH_MIN_LENGTH, useCurrencyRows, useLatest, usePriceSearch } from '@/lib/api/prices';
+import { toMatchParts } from '@/lib/dashboard/search-match';
 import { toCategoryLabel } from '@/lib/economy/category-label';
 import { GAME, useEconomyContext } from '@/lib/economy/use-economy-context';
 import { formatPrice } from '@/lib/format';
@@ -32,7 +33,35 @@ function useResults(text: string, unit: UnitChoice) {
     ).data;
     const prices = new Map(latest?.rows.map((row) => [row.item.id, row]));
 
-    return { items, prices, searching, failed: search.isError, empty: searching && search.data !== undefined && items.length === 0 };
+    return { items, prices, query, searching, failed: search.isError, empty: searching && search.data !== undefined && items.length === 0 };
+}
+
+/** An item's name with the searched text marked, when it appears as typed. */
+function MatchedName({ name, query }: { name: string; query: string }) {
+    const parts = toMatchParts(name, query);
+
+    if (!parts) return <>{name}</>;
+
+    return (
+        <>
+            {parts.before}
+            <mark className="text-primary bg-transparent">{parts.match}</mark>
+            {parts.after}
+        </>
+    );
+}
+
+/** The tile of what the panel's prices are in: its unit's letter, or "A" for Auto (each price in the unit that suits it). */
+function PanelUnitTile({ unit }: { unit: UnitChoice }) {
+    return (
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center">
+            {unit === 'auto' ? (
+                <span className="bg-secondary border-input text-primary grid size-[22px] place-items-center rounded-md border text-xs font-bold">A</span>
+            ) : (
+                <UnitMark unit={unit} size="md" />
+            )}
+        </span>
+    );
 }
 
 export interface ItemSearchProps {
@@ -44,8 +73,10 @@ export interface ItemSearchProps {
     unit: UnitChoice;
     /** The line at the foot of a multi search, e.g. what the items will be priced in. */
     footnote?: string;
-    /** A single search's first choice, which picks no item (null), e.g. "the panel's currency". */
-    noneLabel?: string;
+    /** A single search's first choice, which picks no item (null): the panel's currency, with its unit. */
+    none?: { label: string; detail: string; unit: UnitChoice };
+    /** What a single search's block is priced in now (null: the `none` choice), marked "current" in the list. */
+    current?: number | null;
     /** The most items a multi search can tick. */
     limit?: number;
     onAdd?: (items: number[]) => void;
@@ -54,13 +85,13 @@ export interface ItemSearchProps {
 }
 
 /** The item search of a Price block: tick as many items as wanted and add them in one go, or pick the one to price in. */
-export function ItemSearch({ title, mode, exclude, unit, footnote, noneLabel, limit = Infinity, onAdd, onPick, onClose }: ItemSearchProps) {
+export function ItemSearch({ title, mode, exclude, unit, footnote, none, current, limit = Infinity, onAdd, onPick, onClose }: ItemSearchProps) {
     const [text, setText] = useState('');
     const [ticked, setTicked] = useState<ItemRef[]>([]);
-    const [highlight, setHighlight] = useState(noneLabel ? -1 : 0);
-    const { items, prices, searching, failed, empty } = useResults(text, unit);
+    const [highlight, setHighlight] = useState(none ? -1 : 0);
+    const { items, prices, query, searching, failed, empty } = useResults(text, unit);
     const offered = items.filter((item) => !exclude.includes(item.id));
-    const first = noneLabel ? -1 : 0;
+    const first = none ? -1 : 0;
 
     const toggle = (item: ItemRef) =>
         setTicked((current) => {
@@ -145,9 +176,16 @@ export function ItemSearch({ title, mode, exclude, unit, footnote, noneLabel, li
             {failed && <p className="text-destructive text-sm">Search failed. Try again.</p>}
             {empty && <p className="text-muted-foreground text-sm">No item matches “{text.trim()}”.</p>}
             <ul role="listbox" aria-label="Items" aria-multiselectable={mode === 'multi'} className="-mx-1 flex max-h-72 flex-col overflow-y-auto">
-                {noneLabel && (
-                    <Option highlighted={highlight === -1} onChoose={() => choose(-1)}>
-                        <span className="text-sm font-semibold">{noneLabel}</span>
+                {none && (
+                    <Option highlighted={highlight === -1} current={current === null} onChoose={() => choose(-1)}>
+                        <PanelUnitTile unit={none.unit} />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate text-sm font-semibold">{none.label}</span>
+                            <span className="text-muted-foreground truncate text-xs">
+                                {none.detail}
+                                {current === null && ' · current'}
+                            </span>
+                        </span>
                     </Option>
                 )}
                 <li role="presentation" className="text-muted-foreground px-1 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
@@ -156,19 +194,26 @@ export function ItemSearch({ title, mode, exclude, unit, footnote, noneLabel, li
                 {offered.map((item, index) => {
                     const row = prices.get(item.id);
                     const isTicked = ticked.some((other) => other.id === item.id);
+                    const isCurrent = current === item.id;
 
                     return (
                         <Option
                             key={item.id}
                             highlighted={highlight === index}
                             selected={mode === 'multi' ? isTicked : undefined}
+                            current={isCurrent}
                             onChoose={() => choose(index)}
                         >
                             {mode === 'multi' && <Checkbox tabIndex={-1} aria-hidden="true" checked={isTicked} className="pointer-events-none" />}
                             <ItemIcon item={item} size="xs" />
                             <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="truncate text-sm font-semibold">{item.name}</span>
-                                <span className="text-muted-foreground truncate text-xs">{item.baseType ?? toCategoryLabel(GAME, item.category)}</span>
+                                <span className="truncate text-sm font-semibold">
+                                    <MatchedName name={item.name} query={searching ? query : ''} />
+                                </span>
+                                <span className="text-muted-foreground truncate text-xs">
+                                    {item.baseType ?? toCategoryLabel(GAME, item.category)}
+                                    {isCurrent && ' · current'}
+                                </span>
                             </span>
                             {row && (
                                 <span className="flex shrink-0 items-center gap-1 text-xs font-semibold">
@@ -193,7 +238,16 @@ export function ItemSearch({ title, mode, exclude, unit, footnote, noneLabel, li
     );
 }
 
-function Option({ highlighted, selected, onChoose, children }: { highlighted: boolean; selected?: boolean; onChoose: () => void; children: ReactNode }) {
+interface OptionProps {
+    highlighted: boolean;
+    selected?: boolean;
+    /** The choice the block has now, ringed in the accent colour. */
+    current?: boolean;
+    onChoose: () => void;
+    children: ReactNode;
+}
+
+function Option({ highlighted, selected, current, onChoose, children }: OptionProps) {
     return (
         <li
             role="option"
@@ -203,7 +257,11 @@ function Option({ highlighted, selected, onChoose, children }: { highlighted: bo
             ref={(element) => {
                 if (highlighted) element?.scrollIntoView({ block: 'nearest' });
             }}
-            className={cn('hover:bg-accent flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5', highlighted && 'bg-accent')}
+            className={cn(
+                'hover:bg-accent flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5',
+                highlighted && 'bg-accent',
+                current && 'ring-primary/45 ring-1 ring-inset',
+            )}
         >
             {children}
         </li>

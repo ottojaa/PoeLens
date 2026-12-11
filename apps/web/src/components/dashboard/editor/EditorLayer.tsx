@@ -4,8 +4,9 @@ import { findBlock } from '@/lib/dashboard/editor';
 import { BlockMenu } from './BlockMenu';
 import { BlockPicker } from './BlockPicker';
 import { ANCHOR_ATTRIBUTE, useEditor, type EditorPopover } from './editor-context';
-import { PriceSearch } from './PriceSearch';
 import { BlockSettings } from './BlockSettings';
+import { PriceSearch } from './PriceSearch';
+import { usePopoverClose } from './use-popover-close';
 
 function toAnchorId(popover: EditorPopover): string {
     return popover.kind === 'picker' || popover.kind === 'search' ? popover.anchorId : popover.blockId;
@@ -39,33 +40,18 @@ function PopoverBody({ popover }: { popover: EditorPopover }) {
  * The editor's one popover, beside the element it belongs to. The anchor is looked up each time Radix asks for it, so a
  * block that re-renders, or a "/" line that turns into a block, still anchors it.
  */
-export function EditorLayer() {
-    const { panels, popover, setPopover, dispatch } = useEditor();
-    const anchorId = popover ? toAnchorId(popover) : undefined;
+function OpenPopover({ popover }: { popover: EditorPopover }) {
+    const anchorId = toAnchorId(popover);
     const anchor = useMemo(
         () => ({
             get current() {
-                return anchorId ? document.querySelector(`[${ANCHOR_ATTRIBUTE}="${CSS.escape(anchorId)}"]`) : null;
+                return document.querySelector(`[${ANCHOR_ATTRIBUTE}="${CSS.escape(anchorId)}"]`);
             },
         }),
         [anchorId],
     );
-
-    if (!popover) return null;
-
+    const { close, dismiss } = usePopoverClose(popover);
     const { side, className } = toPlacement(popover);
-
-    /** Closing: a "/" line the "+" button made goes too, and the item search for a block goes back to its settings. */
-    const close = () => {
-        if (popover.kind === 'picker' && popover.transient && popover.target.replaceId) dispatch({ type: 'removeBlock', blockId: popover.target.replaceId });
-
-        if (popover.kind === 'search' && popover.purpose.type !== 'new') return setPopover({ kind: 'settings', blockId: popover.purpose.blockId });
-
-        setPopover(null);
-    };
-
-    // A block deleted under its open settings takes them with it.
-    if ((popover.kind === 'settings' || popover.kind === 'menu') && !findBlock(panels, popover.blockId)) return null;
 
     return (
         <Popover open onOpenChange={(open) => !open && close()}>
@@ -79,6 +65,11 @@ export function EditorLayer() {
                 // The picker is driven from the line being typed in: it must not take the caret.
                 onOpenAutoFocus={(event) => popover.kind === 'picker' && event.preventDefault()}
                 onCloseAutoFocus={(event) => event.preventDefault()}
+                // Escape is marked handled, so the line under a picker keeps its caret instead of taking the key as "leave".
+                onEscapeKeyDown={(event) => {
+                    event.preventDefault();
+                    dismiss();
+                }}
                 onInteractOutside={(event) => {
                     // Typing on into the "/" line is not a click away from the picker.
                     if (
@@ -93,4 +84,15 @@ export function EditorLayer() {
             </PopoverContent>
         </Popover>
     );
+}
+
+export function EditorLayer() {
+    const { panels, popover } = useEditor();
+
+    if (!popover) return null;
+
+    // A block deleted under its open settings takes them with it.
+    if ((popover.kind === 'settings' || popover.kind === 'menu') && !findBlock(panels, popover.blockId)) return null;
+
+    return <OpenPopover popover={popover} />;
 }

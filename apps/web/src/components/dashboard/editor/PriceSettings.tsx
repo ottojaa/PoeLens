@@ -1,5 +1,6 @@
 import { HISTORY_RANGES, MAX_BLOCK_NAME, MAX_PRICE_ITEMS, PRICE_DISPLAYS, type ItemRef, type PriceBlock, type PriceDisplay } from '@poelens/shared';
 import { ArrowLeftRight, ChevronDown, Plus, X } from 'lucide-react';
+import { useRef } from 'react';
 import { ItemIcon } from '@/components/economy/ItemIcon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,8 +11,9 @@ import { useEconomyContext } from '@/lib/economy/use-economy-context';
 import { formatPrice } from '@/lib/format';
 import { toPairName } from '../blocks/block-format';
 import { Field } from '../edit/SettingsFields';
-import { useEditor } from './editor-context';
+import { toSearchOpenerId, useEditor } from './editor-context';
 import type { SettingsProps } from './BlockSettings';
+import { useFocusRequest } from './use-block-actions';
 
 const DISPLAY_LABEL: Record<PriceDisplay, string> = { row: 'Rows', card: 'Cards', chart: 'Chart' };
 const RANGE_SHORT = { '24h': '24 h', '7d': '7 days', '30d': '30 days', league: 'League' } as const;
@@ -67,6 +69,12 @@ export function PriceSettings({ block, panel, patch }: SettingsProps<PriceBlock>
     const canSwap = block.items.length === 1 && block.quote !== null && only !== undefined;
     const quoteName = block.quote === null ? toUnitName(unit) : items.toRef(block.quote).name;
     const fallbackName = block.quote !== null && only !== undefined ? toPairName(items.toRef(only), items.toRef(block.quote)) : 'Prices';
+    const addItems = useRef<HTMLButtonElement>(null);
+    const pricedIn = useRef<HTMLButtonElement>(null);
+
+    // Leaving the item search with Escape comes back to the button that opened it.
+    useFocusRequest(toSearchOpenerId('extend', block.id), () => addItems.current?.focus());
+    useFocusRequest(toSearchOpenerId('quote', block.id), () => pricedIn.current?.focus());
 
     return (
         <>
@@ -89,6 +97,7 @@ export function PriceSettings({ block, panel, patch }: SettingsProps<PriceBlock>
                     ))}
                     <li>
                         <Button
+                            ref={addItems}
                             type="button"
                             variant="outline"
                             size="sm"
@@ -113,6 +122,7 @@ export function PriceSettings({ block, panel, patch }: SettingsProps<PriceBlock>
             <Field label="Priced in">
                 <div className="flex gap-1.5">
                     <Button
+                        ref={pricedIn}
                         type="button"
                         variant="outline"
                         className="min-w-0 flex-1 justify-between font-normal"

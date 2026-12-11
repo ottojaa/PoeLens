@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { hasRoomForBlock } from '@/lib/dashboard/editor';
 import { newHeadingBlock, newListBlock, newPriceBlock, newTextBlock } from '@/lib/dashboard/new-blocks';
-import { toEndId, useEditor, type Caret, type InsertTarget } from './editor-context';
+import { toEndId, useEditor, type Caret, type EditorPopover, type InsertTarget } from './editor-context';
 
 /**
  * Runs `focus` when the editor asks the element `id` to take focus, then marks the request done. A layout effect, so
@@ -66,11 +66,13 @@ export function useBlockActions() {
     };
 
     /** What picking a type in the block picker does: text and headings take the caret, a List opens its settings, Price its item search. */
-    const pick = (type: BlockType, anchorId: string, target: InsertTarget) => {
+    const pick = (type: BlockType, picker: Extract<EditorPopover, { kind: 'picker' }>) => {
+        const { anchorId, target, transient } = picker;
+
         // The "/…" a line was filtering the picker with is not part of what it becomes.
         if (target.replaceId) dispatch({ type: 'patchBlock', blockId: target.replaceId, patch: { markdown: '' } });
 
-        if (type === 'price') return setPopover({ kind: 'search', anchorId, purpose: { type: 'new', target } });
+        if (type === 'price') return setPopover({ kind: 'search', anchorId, purpose: { type: 'new', target, transient } });
 
         setPopover(null);
 

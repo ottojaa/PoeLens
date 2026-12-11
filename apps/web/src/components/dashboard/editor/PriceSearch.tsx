@@ -1,9 +1,10 @@
 import { MAX_PRICE_ITEMS, type Panel, type PriceBlock } from '@poelens/shared';
 import { findBlock } from '@/lib/dashboard/editor';
-import { toPanelUnit, toUnitName } from '@/lib/dashboard/panel-unit';
+import { UNIT_ITEM_NAME, toPanelUnit, toUnitName } from '@/lib/dashboard/panel-unit';
 import { useEditor, type EditorPopover } from './editor-context';
 import { ItemSearch } from './ItemSearch';
 import { useBlockActions } from './use-block-actions';
+import { usePopoverClose } from './use-popover-close';
 
 /** The panel a search is for, and the Price block it changes (absent for a new block). */
 function useSearchTarget(purpose: Extract<EditorPopover, { kind: 'search' }>['purpose']): { panel: Panel | undefined; block: PriceBlock | undefined } {
@@ -25,6 +26,8 @@ export function PriceSearch({ search }: { search: Extract<EditorPopover, { kind:
     const { panel, block } = useSearchTarget(purpose);
     const unit = panel ? toPanelUnit(panel, headerUnit) : headerUnit;
     const backToSettings = () => block && setPopover({ kind: 'settings', blockId: block.id });
+    // The close button does what Escape does: a "/" line a "+" made goes again, and focus goes back where the search was opened.
+    const { dismiss } = usePopoverClose(search);
 
     if (purpose.type === 'quote') {
         return (
@@ -33,13 +36,14 @@ export function PriceSearch({ search }: { search: Extract<EditorPopover, { kind:
                 mode="single"
                 exclude={block?.items ?? []}
                 unit={unit}
-                noneLabel={"The panel's currency (" + toUnitName(unit) + ')'}
+                none={{ label: "The panel's currency", detail: unit === 'auto' ? 'Auto: the unit that suits each item' : UNIT_ITEM_NAME[unit], unit }}
+                current={block?.quote ?? null}
                 onPick={(quote) => {
                     if (block) dispatch({ type: 'patchBlock', blockId: block.id, patch: { quote } });
 
                     backToSettings();
                 }}
-                onClose={backToSettings}
+                onClose={dismiss}
             />
         );
     }
@@ -65,7 +69,7 @@ export function PriceSearch({ search }: { search: Extract<EditorPopover, { kind:
 
                 backToSettings();
             }}
-            onClose={() => (purpose.type === 'new' ? setPopover(null) : backToSettings())}
+            onClose={dismiss}
         />
     );
 }

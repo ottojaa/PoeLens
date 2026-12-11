@@ -1,13 +1,10 @@
-import type { BlockType } from '@poelens/shared';
-import { Heading, ListOrdered, Tags, Type, type LucideIcon } from 'lucide-react';
 import { filterPicker } from '@/lib/dashboard/text-lines';
 import { cn } from '@/lib/utils';
+import { BlockPreview } from './BlockPreview';
 import { useEditor, type EditorPopover } from './editor-context';
 import { useBlockActions } from './use-block-actions';
 
-const ICONS: Record<BlockType, LucideIcon> = { price: Tags, list: ListOrdered, text: Type, heading: Heading };
-
-/** The four block types as tiles, narrowed by what follows the "/" of the line. The line's keys move through them (see `useLineEditing`). */
+/** The four block types as tiles, each with a sketch of how it looks, narrowed by what follows the "/" of the line. The line's keys move through them (see `useLineEditing`). */
 export function BlockPicker({ picker }: { picker: Extract<EditorPopover, { kind: 'picker' }> }) {
     const { setPopover } = useEditor();
     const { pick } = useBlockActions();
@@ -19,9 +16,8 @@ export function BlockPicker({ picker }: { picker: Extract<EditorPopover, { kind:
                 {picker.filter ? 'Blocks matching “' + picker.filter + '”' : 'Add a block'}
             </p>
             {entries.length === 0 && <p className="text-muted-foreground px-3.5 pb-3 text-sm">No block type matches. Press Esc to keep it as text.</p>}
-            <div role="listbox" aria-label="Block types" className="grid grid-cols-2 gap-2 px-3 pb-3">
+            <div role="listbox" aria-label="Block types" className="grid grid-cols-2 gap-1.5 px-2 pb-2">
                 {entries.map((entry, index) => {
-                    const Icon = ICONS[entry.type];
                     const selected = index === picker.selected;
 
                     return (
@@ -33,15 +29,15 @@ export function BlockPicker({ picker }: { picker: Extract<EditorPopover, { kind:
                             // The caret stays in the line, which drives the picker from the keyboard.
                             onMouseDown={(event) => event.preventDefault()}
                             onMouseEnter={() => setPopover({ ...picker, selected: index })}
-                            onClick={() => pick(entry.type, picker.anchorId, picker.target)}
+                            onClick={() => pick(entry.type, picker)}
                             className={cn(
-                                'bg-card flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors',
-                                selected ? 'border-primary bg-accent' : 'hover:border-input',
+                                'bg-card flex flex-col items-start gap-1.5 rounded-[10px] border p-1.5 text-left transition-colors',
+                                selected ? 'border-primary bg-accent' : 'hover:bg-secondary',
                             )}
                         >
-                            <Icon aria-hidden="true" className="text-primary mb-1 size-4" />
-                            <span className="text-sm font-semibold">{entry.label}</span>
-                            <span className="text-muted-foreground text-xs leading-snug">{entry.description}</span>
+                            <BlockPreview type={entry.type} />
+                            <span className="px-0.5 text-[13px] font-semibold">{entry.label}</span>
+                            <span className="text-muted-foreground px-0.5 pb-0.5 text-[11px] leading-snug">{entry.description}</span>
                         </button>
                     );
                 })}
