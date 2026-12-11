@@ -46,6 +46,13 @@ const envSchema = z
                     .map((name) => name.trim())
                     .filter(Boolean),
             ),
+
+        // Game data: a daily check for a new PoE2 patch, which then reads the game's tables from GGG's patch CDN. Off
+        // unless switched on (production only), so boots, `nx serve` and tests never download the game's files.
+        GAME_DATA_ENABLED: z
+            .enum(['true', 'false'])
+            .default('false')
+            .transform((value) => value === 'true'),
     })
     .superRefine((value, ctx) => {
         if (value.NODE_ENV === 'production' && !value.DATABASE_URL) {

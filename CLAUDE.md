@@ -30,7 +30,7 @@ API `3100`, web `4300` (offset from reverie's, so both stacks run at once). Post
 - Anything game-specific carries a `game` value (`poe1` | `poe2`, `GameSchema`), and so does anything per league.
 - Use `.js` extensions in relative imports (ESM in `libs/shared` needs them; the backend follows).
 - Never use the `any` type unless absolutely necessary.
-- Data sources: only poe.ninja's documented economy endpoints and GGG's documented APIs. Clients never call poe.ninja directly; only the backend does. Tests never call the real APIs, they use recorded fixtures.
+- Data sources: poe.ninja's documented economy endpoints, GGG's documented APIs, GGG's passive-tree export (`grindinggear/poe2-skilltree-export`), and the game's own tables read from GGG's public patch CDN (`collector/game-data`). The CDN is read-only: the extracted game data stays in the database and is never committed, and tests use synthesised fixtures (`testing/game-data-fixture.ts`), never trimmed real rows. Clients never call a data source directly; only the backend does. Tests never call the real services (poe.ninja, the CDN, ggpk.exposed, GitHub): they use recorded or synthesised fixtures.
 - Keep the GGG notice and the poe.ninja credit (`libs/shared/src/domain/legal.ts`) in the web footer.
 
 ## Commands
