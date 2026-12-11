@@ -7,6 +7,9 @@
 //   links    an empty panel: names it and adds two links
 //   ratios   two Price blocks, Chaos Orb and Orb of Annulment, each priced in Exalted Orb
 //   cards    an existing panel: shows its first Price block as cards
+//   assassin a build panel: reads the guide and the game data for Dusk Cleaver, then adds a heading, a gem note and a
+//            Price block (fails the run if any game-data or guide call errors)
+//   tools    lists the run's tools and changes nothing, so the answer is the list
 //   unknown  tries an item that does not exist, and gives up
 //   crash    fails as an API error would
 //   hang     reads the panel, then waits until it is killed (Stop, or the timeout)
@@ -107,6 +110,42 @@ const SCRIPTS = {
         await call(client, 'update_block', { block: id, changes: { display: 'card' } });
 
         return 'Showing the prices as cards.';
+    },
+    async assassin(client) {
+        const reads = [
+            await call(client, 'get_player_guide', { topic: 'levelling' }),
+            await call(client, 'search_game_data', { query: 'dusk cleaver' }),
+            await call(client, 'get_gem', { name: 'Dusk Cleaver' }),
+            await call(client, 'get_gem_acquisition', { name: 'Dusk Cleaver' }),
+            await call(client, 'get_ascendancy', { name: 'Nightblade' }),
+        ];
+        const failed = reads.find((read) => read.isError);
+
+        if (failed) finish('A game-data read failed: ' + failed.text, true, 1);
+
+        const gem = /^Dusk Cleaver: skill gem, tier \d+$/m.exec(reads[2].text)?.[0];
+        const level = /Earliest use: character level (\d+)/.exec(reads[3].text)?.[1];
+        const found = await call(client, 'search_items', { query: 'Chaos Orb', limit: 20 });
+        const chaos = /^Chaos Orb \(Currency, id (\d+)\)/m.exec(found.text)?.[1] ?? 'Chaos Orb';
+
+        await call(client, 'set_title', { title: 'Dusk Cleaver' });
+        await call(client, 'add_blocks', {
+            blocks: [
+                { type: 'heading', text: 'Gems' },
+                { type: 'text', markdown: `${gem}, from character level ${level}` },
+                { type: 'price', items: [chaos] },
+            ],
+        });
+
+        return 'Added the Dusk Cleaver gem and what it costs.';
+    },
+    async tools(client) {
+        const { tools } = await client.listTools();
+
+        return tools
+            .map((tool) => tool.name)
+            .sort()
+            .join(', ');
     },
     async unknown(client) {
         const answer = await call(client, 'add_blocks', { blocks: [{ type: 'price', items: ['Zzyzx Orb'] }] });

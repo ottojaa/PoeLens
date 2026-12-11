@@ -30,6 +30,7 @@ const INSTRUCTIONS = [
 const DRAFT_INSTRUCTIONS = [
     'PoeLens panel builder: you build one dashboard panel, held as a draft that the user reviews before saving.',
     'Find exact item names with search_items, then add_blocks; get_draft shows the panel as it is now.',
+    "For a build, a class or skills, read the current patch's Path of Exile 2 game data (search_game_data, get_gem, find_gems, get_gem_acquisition, get_quest_rewards, get_ascendancy) and, where useful, one get_player_guide topic.",
 ].join(' ');
 
 export interface McpServerOptions {
@@ -62,8 +63,8 @@ export function createMcpServer(options: McpServerOptions): McpServer {
 }
 
 /**
- * The server a "Describe a panel" run talks to: the price reads and the tools that edit its one draft panel, and nothing
- * that reads or changes what the user has stored (watchlist, dashboards).
+ * The server a "Describe a panel" run talks to: the price reads, the game data and player guide (all read-only), and the
+ * tools that edit its one draft panel. Nothing that reads or changes what the user has stored (watchlist, dashboards).
  */
 export function createDraftMcpServer(options: McpServerOptions & { draft: PanelDraft }): McpServer {
     const ctx: ToolContext = {
@@ -76,6 +77,9 @@ export function createDraftMcpServer(options: McpServerOptions & { draft: PanelD
 
     registerPriceTools(server, ctx);
     registerMoverTools(server, ctx);
+    registerGameDataTools(server, ctx);
+    registerGameCampaignTools(server, ctx);
+    registerPlayerGuide(server);
     registerDraftTools(server, ctx, options.draft);
 
     return server;

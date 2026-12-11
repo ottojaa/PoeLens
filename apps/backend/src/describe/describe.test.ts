@@ -2,12 +2,15 @@ import { DescribeEventSchema, type Block, type DescribeBody, type DescribeEvent 
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runGameDataJob } from '../collector/game-data/job.js';
 import { runCycle } from '../collector/runtime.js';
 import { createPoeNinjaPoe2Adapter } from '../collector/sources/poe-ninja/poe2.js';
 import { createPgCollectorStore } from '../collector/store-pg.js';
 import { seedUser, signIn } from '../testing/auth-helpers.js';
 import { buildTestApp } from '../testing/build-app.js';
+import { FakeGameDataSource } from '../testing/fake-game-data-source.js';
 import { FakeNinja } from '../testing/fake-ninja.js';
+import { buildTables, buildTree } from '../testing/game-data-fixture.js';
 import { createTestDatabase, SKIP_DB_TESTS, type TestDatabase } from '../testing/test-database.js';
 
 // "Describe a panel" against the built app, with `CLAUDE_BIN` pointing at a stand-in for the CLI (testing/fake-claude.mjs)
@@ -17,6 +20,28 @@ const OWNER = 'owner@example.com';
 const FAKE_CLAUDE = join(__dirname, '../testing/fake-claude.mjs');
 
 const emptyPanel: DescribeBody['panel'] = { title: '', unit: null, blocks: [] };
+
+/** Every tool a run may call: price reads, game data and the guide (all read-only), and the edits of its one draft. */
+const RUN_TOOLS = [
+    'add_blocks',
+    'find_gems',
+    'get_ascendancy',
+    'get_draft',
+    'get_game_data_version',
+    'get_gem',
+    'get_gem_acquisition',
+    'get_player_guide',
+    'get_price_history',
+    'get_prices',
+    'get_quest_rewards',
+    'get_top_movers',
+    'move_block',
+    'remove_block',
+    'search_game_data',
+    'search_items',
+    'set_title',
+    'update_block',
+];
 
 describe.skipIf(SKIP_DB_TESTS)('Describe a panel, with a stand-in for Claude Code', () => {
     let test: TestDatabase;
@@ -35,6 +60,17 @@ describe.skipIf(SKIP_DB_TESTS)('Describe a panel, with a stand-in for Claude Cod
             store: createPgCollectorStore(test.db),
             fetcher: new FakeNinja(),
             now: () => new Date(),
+        });
+        await runGameDataJob({
+            db: test.db,
+            source: new FakeGameDataSource({
+                patchVersion: '9.1.0.3',
+                schemaCreatedAt: 1_765_400_000,
+                treeVersion: '9.1.0',
+                tables: buildTables(),
+                tree: buildTree(),
+                mismatches: [],
+            }),
         });
         Object.assign(process.env, { DATABASE_URL: test.url, CLAUDE_CODE_OAUTH_TOKEN: 'test-token', DESCRIBE_OWNER_EMAIL: OWNER, CLAUDE_BIN: FAKE_CLAUDE });
         server = await buildTestApp();
@@ -131,6 +167,42 @@ describe.skipIf(SKIP_DB_TESTS)('Describe a panel, with a stand-in for Claude Cod
             { type: 'price', items: [await itemId('Chaos Orb')], quote: exalted, display: 'row' },
             { type: 'price', items: [await itemId('Orb of Annulment')], quote: exalted },
         ]);
+    });
+
+    it('gives the run the game data and the player guide, read-only, and nothing of what the user has stored', async () => {
+        const answer = lastEvent(await describePanel('which tools do you have'));
+
+        // The stand-in lists the tools and changes nothing, so the list comes back as the answer.
+        expect(answer).toEqual({ type: 'failed', message: RUN_TOOLS.join(', ') });
+    });
+
+    it('builds a panel for a build from the game data and the guide, with items as Price blocks', async () => {
+        const events = await describePanel('A levelling panel for my Dusk Cleaver assassin');
+        const steps = events.filter((event) => event.type === 'step').map((event) => event.text);
+        const done = lastEvent(events);
+
+        expect(steps).toEqual([
+            'Reading your request',
+            'Reading the player guide on levelling',
+            'Looking up “dusk cleaver” in the game data',
+            'Reading the gem “Dusk Cleaver”',
+            'Finding where to get “Dusk Cleaver”',
+            'Reading the ascendancy “Nightblade”',
+            'Finding “Chaos Orb”',
+            'Naming the panel “Dusk Cleaver”',
+            'Adding a Heading block, a Text block and a Price block',
+        ]);
+        expect(done).toMatchObject({
+            type: 'done',
+            panel: {
+                title: 'Dusk Cleaver',
+                blocks: [
+                    { type: 'heading', text: 'Gems' },
+                    { type: 'text', markdown: 'Dusk Cleaver: skill gem, tier 3, from character level 8' },
+                    { type: 'price', items: [await itemId('Chaos Orb')] },
+                ],
+            },
+        });
     });
 
     it('changes an existing panel, keeping its blocks and their ids', async () => {
