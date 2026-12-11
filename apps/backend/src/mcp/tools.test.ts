@@ -151,7 +151,16 @@ describe.skipIf(SKIP_DB_TESTS)('the MCP tools, through the SDK client against th
             ].sort(),
         );
 
-        for (const name of ['get_prices', 'search_items', 'get_price_history', 'get_top_movers', 'get_watchlist', 'list_dashboards', 'get_panel', ...gameData]) {
+        for (const name of [
+            'get_prices',
+            'search_items',
+            'get_price_history',
+            'get_top_movers',
+            'get_watchlist',
+            'list_dashboards',
+            'get_panel',
+            ...gameData,
+        ]) {
             expect(byName.get(name)?.annotations).toMatchObject({ readOnlyHint: true });
         }
 
