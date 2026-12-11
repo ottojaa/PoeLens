@@ -1,11 +1,15 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import type { GameDataKind } from '../../collector/game-data/mismatch.js';
 import type { GameDataVersion, GemRow, QuestRewardRow } from '../../services/game-data/index.js';
 import { findGemByName, getAscendancy, getFirstAreaAtLevel, getGemLevels, getQuestRewards, getUncutGem, UNCUT_KIND } from '../../services/game-data/index.js';
 import type { ToolContext } from '../context.js';
 import { runTool, textResult } from '../errors.js';
 import { gameDataHeader, gameInput, READ_ONLY, requireGameData, withGameDataCredit } from '../game-data-format.js';
 import { unresolvedGem } from './game-data.js';
+
+/** The kinds of data each answer reads, for the misread caveat. */
+const ACQUISITION_KINDS: GameDataKind[] = ['gems', 'levelRequirements', 'questRewards', 'uncutGems', 'areas'];
 
 /** "Uncut Skill Gem, item level 15 → gem level 5 (inferred from the item level)". */
 function describeReward(reward: QuestRewardRow): string {
@@ -94,7 +98,7 @@ function registerAcquisition(server: McpServer, ctx: ToolContext) {
         (args) =>
             runTool(async () => {
                 const version = await requireGameData(ctx, args.game);
-                const head = gameDataHeader(version, ctx.now());
+                const head = gameDataHeader(version, ctx.now(), ACQUISITION_KINDS);
                 const lookup = await findGemByName(ctx.db, version.snapshotId, args.name);
 
                 if (lookup.kind === 'unresolved') return textResult(withGameDataCredit(version, [head, unresolvedGem(args.name, lookup.candidates)]));
@@ -129,7 +133,11 @@ function registerQuestRewards(server: McpServer, ctx: ToolContext) {
                 ];
 
                 return textResult(
-                    withGameDataCredit(version, [gameDataHeader(version, ctx.now()), ...(offers.length ? offers : ['No rewards match.']), ...notes]),
+                    withGameDataCredit(version, [
+                        gameDataHeader(version, ctx.now(), ['questRewards']),
+                        ...(offers.length ? offers : ['No rewards match.']),
+                        ...notes,
+                    ]),
                 );
             }, ctx.log),
     );
@@ -147,7 +155,7 @@ function registerAscendancy(server: McpServer, ctx: ToolContext) {
         (args) =>
             runTool(async () => {
                 const version = await requireGameData(ctx, args.game);
-                const head = gameDataHeader(version, ctx.now());
+                const head = gameDataHeader(version, ctx.now(), ['ascendancyNodes']);
                 const lookup = await getAscendancy(ctx.db, version.snapshotId, args.name);
 
                 if (lookup.kind === 'unresolved')

@@ -1,10 +1,16 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import type { GameDataKind } from '../../collector/game-data/mismatch.js';
 import { findGemByName, findGems, getGemLevels, searchGameData, type FoundGem, type GemRow } from '../../services/game-data/index.js';
 import type { ToolContext } from '../context.js';
 import { runTool, textResult } from '../errors.js';
 import { formatAge } from '../format.js';
 import { formatAttributes, gameDataHeader, gameInput, READ_ONLY, requireGameData, withGameDataCredit } from '../game-data-format.js';
+
+/** The kinds of data each answer reads, for the misread caveat. */
+const ALL_KINDS: GameDataKind[] = ['gems', 'levelRequirements', 'uncutGems', 'questRewards', 'areas', 'ascendancyNodes'];
+const SEARCH_KINDS: GameDataKind[] = ['gems', 'ascendancyNodes', 'questRewards', 'areas'];
+const GEM_KINDS: GameDataKind[] = ['gems', 'levelRequirements'];
 
 const gemName = z.string().trim().min(1).max(100).describe('The gem name, any case, e.g. "Blade of Night".');
 
@@ -23,7 +29,7 @@ function registerVersion(server: McpServer, ctx: ToolContext) {
                 const version = await requireGameData(ctx, args.game);
                 const counts = Object.entries(version.counts).map(([name, count]) => `${name} ${count}`);
                 const lines = [
-                    gameDataHeader(version, ctx.now()),
+                    gameDataHeader(version, ctx.now(), ALL_KINDS),
                     `Patch ${version.patchVersion}, passive tree export ${version.treeVersion}, loaded ${version.loadedAt.toISOString()} (${formatAge(version.loadedAt, ctx.now())}).`,
                     `Rows: ${counts.join(', ')}.`,
                     ...(version.warnings.length ? [`Load warnings: ${version.warnings.join('; ')}`] : []),
@@ -54,7 +60,7 @@ function registerSearch(server: McpServer, ctx: ToolContext) {
                 const matches = await searchGameData(ctx.db, version.snapshotId, args.query, args.limit);
                 const lines = matches.length ? matches.map((match) => `${match.kind}: ${match.name} (${match.detail})`) : [`Nothing matches "${args.query}".`];
 
-                return textResult(withGameDataCredit(version, [gameDataHeader(version, ctx.now()), ...lines]));
+                return textResult(withGameDataCredit(version, [gameDataHeader(version, ctx.now(), SEARCH_KINDS), ...lines]));
             }, ctx.log),
     );
 }
@@ -85,7 +91,7 @@ function registerGetGem(server: McpServer, ctx: ToolContext) {
         (args) =>
             runTool(async () => {
                 const version = await requireGameData(ctx, args.game);
-                const head = gameDataHeader(version, ctx.now());
+                const head = gameDataHeader(version, ctx.now(), GEM_KINDS);
                 const lookup = await findGemByName(ctx.db, version.snapshotId, args.name);
 
                 if (lookup.kind === 'unresolved') return textResult(withGameDataCredit(version, [head, unresolvedGem(args.name, lookup.candidates)]));
@@ -149,7 +155,7 @@ function registerFindGems(server: McpServer, ctx: ToolContext) {
                 const { gems, total } = await findGems(ctx.db, version.snapshotId, filters);
                 const summary = describeCount(total, gems.length);
 
-                return textResult(withGameDataCredit(version, [gameDataHeader(version, ctx.now()), summary, ...gems.map(describeFound)]));
+                return textResult(withGameDataCredit(version, [gameDataHeader(version, ctx.now(), GEM_KINDS), summary, ...gems.map(describeFound)]));
             }, ctx.log),
     );
 }

@@ -89,6 +89,34 @@ describe.skipIf(SKIP_DB_TESTS)('the game-data job against Postgres', () => {
         expect(await snapshots()).toEqual([{ id: 2, patch_version: '9.0.0.1', is_current: true }]);
     });
 
+    async function storedJson() {
+        const row = await test.db.selectFrom('game_data_snapshots').select('counts').where('is_current', '=', true).executeTakeFirstOrThrow();
+
+        return row.counts as { warnings: string[]; rowLengthMismatches: unknown[] };
+    }
+
+    it('records a row-length mismatch per table, and a schema fix for the same patch reloads without it', async () => {
+        change({ mismatches: [{ table: 'QuestRewards', fileBytes: 224, schemaBytes: 208 }] });
+
+        expect(await run()).toMatchObject({ status: 'loaded', warnings: ['QuestRewards: rows are 224 bytes, the schema says 208'] });
+        expect(await storedJson()).toMatchObject({
+            warnings: ['QuestRewards: rows are 224 bytes, the schema says 208'],
+            rowLengthMismatches: [{ table: 'QuestRewards', fileBytes: 224, schemaBytes: 208, affects: ['questRewards'] }],
+        });
+
+        // The same patch and schema: still nothing to do, even with the mismatch.
+        change({});
+        expect(await run()).toEqual({ status: 'unchanged', patchVersion: '9.0.0.1' });
+
+        // dat-schema publishes a fixed layout: same patch, newer schema, rows now match.
+        change({ schemaCreatedAt: SCHEMA_DATE + 86_400, mismatches: [] });
+
+        expect(await run()).toMatchObject({ status: 'loaded', warnings: [] });
+        expect(source.calls).toEqual(['version', 'schema', 'tree version', 'tables', 'tree']);
+        expect(await snapshots()).toEqual([{ id: 2, patch_version: '9.0.0.1', is_current: true }]);
+        expect(await storedJson()).toMatchObject({ warnings: [], rowLengthMismatches: [] });
+    });
+
     it('keeps the old snapshot current when the new patch fails validation', async () => {
         await run();
 

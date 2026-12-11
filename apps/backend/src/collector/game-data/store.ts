@@ -1,6 +1,7 @@
 import type { Game } from '@poelens/shared';
 import type { Insertable, Kysely, Transaction } from 'kysely';
 import type { Database } from '../../db/schema.js';
+import { toMismatchWarning, toStoredMismatch, type RowLengthMismatch } from './mismatch.js';
 import { toCounts, type GameData, type GameDataCounts } from './types.js';
 
 export interface SnapshotIdentity {
@@ -134,7 +135,8 @@ export interface NewSnapshot extends SnapshotIdentity {
     game: Game;
     data: GameData;
     tree: unknown;
-    warnings: string[];
+    /** Tables whose rows the schema measures wrongly: stored so that answers built from them can say so. */
+    mismatches: RowLengthMismatch[];
 }
 
 /**
@@ -154,7 +156,11 @@ export async function saveSnapshot(db: Kysely<Database>, snapshot: NewSnapshot):
                 schema_created_at: snapshot.schemaCreatedAt,
                 tree_version: snapshot.treeVersion,
                 is_current: true,
-                counts: JSON.stringify({ counts: toCounts(snapshot.data), warnings: snapshot.warnings }),
+                counts: JSON.stringify({
+                    counts: toCounts(snapshot.data),
+                    warnings: snapshot.mismatches.map(toMismatchWarning),
+                    rowLengthMismatches: snapshot.mismatches.map(toStoredMismatch),
+                }),
             })
             .returning('id')
             .executeTakeFirstOrThrow();

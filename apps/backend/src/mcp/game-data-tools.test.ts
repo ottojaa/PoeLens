@@ -5,6 +5,7 @@ import { sql } from 'kysely';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runGameDataJob } from '../collector/game-data/job.js';
+import type { RowLengthMismatch } from '../collector/game-data/mismatch.js';
 import { createApiToken } from '../services/api-tokens/index.js';
 import { seedUser } from '../testing/auth-helpers.js';
 import { buildTestApp } from '../testing/build-app.js';
@@ -13,6 +14,17 @@ import { buildTables, buildTree } from '../testing/game-data-fixture.js';
 import { createTestDatabase, SKIP_DB_TESTS, type TestDatabase } from '../testing/test-database.js';
 
 const HEADER = /^Path of Exile 2 game data, patch 9\.1\.0\.3 \(passive tree 9\.1\.0\), loaded /;
+
+function fixtureSource(mismatches: RowLengthMismatch[] = []): FakeGameDataSource {
+    return new FakeGameDataSource({
+        patchVersion: '9.1.0.3',
+        schemaCreatedAt: 1_765_400_000,
+        treeVersion: '9.1.0',
+        tables: buildTables(),
+        tree: buildTree(),
+        mismatches,
+    });
+}
 
 describe.skipIf(SKIP_DB_TESTS)('the game-data MCP tools, through the SDK client against the built app', () => {
     let test: TestDatabase;
@@ -57,15 +69,7 @@ describe.skipIf(SKIP_DB_TESTS)('the game-data MCP tools, through the SDK client 
 
     describe('with a snapshot loaded', () => {
         beforeAll(async () => {
-            const source = new FakeGameDataSource({
-                patchVersion: '9.1.0.3',
-                schemaCreatedAt: 1_765_400_000,
-                treeVersion: '9.1.0',
-                tables: buildTables(),
-                tree: buildTree(),
-            });
-
-            expect((await runGameDataJob({ db: test.db, source })).status).toBe('loaded');
+            expect((await runGameDataJob({ db: test.db, source: fixtureSource() })).status).toBe('loaded');
         });
 
         it('heads every answer with the patch and closes it with the source and the GGG notice', async () => {
@@ -188,6 +192,50 @@ describe.skipIf(SKIP_DB_TESTS)('the game-data MCP tools, through the SDK client 
             const miss = await ask('get_ascendancy', { name: 'Ninja' });
 
             expect(miss.text).toContain('No ascendancy is named "Ninja". Known: Nightblade (Shadowy), Shadowy Path 2 (Shadowy)');
+        });
+    });
+
+    describe('when dat-schema lags the patch for QuestRewards', () => {
+        const CAVEAT =
+            'Caution: the table layouts this server reads the game files with (dat-schema) have not caught up with patch 9.1.0.3 for ' +
+            'QuestRewards (rows are 224 bytes, the layout says 208), so the quest rewards in this answer may be misread. ' +
+            'Treat them as unconfirmed; the server reloads within a day of the layouts being fixed.';
+
+        beforeAll(async () => {
+            const source = fixtureSource([{ table: 'QuestRewards', fileBytes: 224, schemaBytes: 208 }]);
+
+            expect((await runGameDataJob({ db: test.db, source, force: true })).status).toBe('loaded');
+        });
+
+        it('puts the caveat under the header of every answer built from quest rewards, and only those', async () => {
+            for (const [name, args] of [
+                ['get_game_data_version', {}],
+                ['search_game_data', { query: 'vault test' }],
+                ['get_gem_acquisition', { name: 'Umbral Rite' }],
+                ['get_quest_rewards', {}],
+            ] as const) {
+                const lines = (await ask(name, args)).text.split('\n');
+
+                expect(lines[0], name).toMatch(HEADER);
+                expect(lines[1], name).toBe(CAVEAT);
+            }
+
+            for (const [name, args] of [
+                ['get_gem', { name: 'Dusk Cleaver' }],
+                ['find_gems', {}],
+                ['get_ascendancy', { name: 'Nightblade' }],
+            ] as const) {
+                expect((await ask(name, args)).text, name).not.toContain('Caution:');
+            }
+        });
+
+        it('gives the caveat for a snapshot stored before mismatches were recorded, from its load warning', async () => {
+            await sql`UPDATE game_data_snapshots SET counts = counts - 'rowLengthMismatches' WHERE is_current`.execute(test.db);
+
+            const stored = await test.db.selectFrom('game_data_snapshots').select('counts').where('is_current', '=', true).executeTakeFirstOrThrow();
+
+            expect(stored.counts).not.toHaveProperty('rowLengthMismatches');
+            expect((await ask('get_quest_rewards')).text.split('\n')[1]).toBe(CAVEAT);
         });
     });
 });

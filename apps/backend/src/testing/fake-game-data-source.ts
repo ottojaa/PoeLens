@@ -1,4 +1,5 @@
 import type { DatSchema } from '../collector/game-data/dat.js';
+import type { RowLengthMismatch } from '../collector/game-data/mismatch.js';
 import type { GameDataSource } from '../collector/game-data/source.js';
 import type { RawTables } from '../collector/game-data/tables.js';
 
@@ -10,6 +11,8 @@ export interface FakeSourceState {
     treeVersion: string;
     tables: RawTables;
     tree: unknown;
+    /** Tables the read reports as longer or shorter than the schema says, as when dat-schema lags a patch. */
+    mismatches?: RowLengthMismatch[];
     /** Makes the table read throw, as a CDN outage would. */
     failTables?: boolean;
 }
@@ -49,6 +52,6 @@ export class FakeGameDataSource implements GameDataSource {
 
         if (this.state.failTables) throw new Error('Download failed: 503 https://cdn.example.invalid/_.index.bin');
 
-        return { tables: this.state.tables, warnings: [] };
+        return { tables: this.state.tables, mismatches: this.state.mismatches ?? [] };
     }
 }
