@@ -63,20 +63,31 @@ function useBlockDrop(panel: Panel) {
     return { onDragOver, onDrop, full: dragging !== null && !accepts };
 }
 
+interface EditablePanelProps {
+    panel: Panel;
+    fitContent: boolean;
+    /** Sits at the top of the panel's body, above its blocks. */
+    slot?: ReactNode;
+    /** One more button in the header, beside the unit. */
+    headerAction?: ReactNode;
+    /** More items at the top of the panel's menu. */
+    menuItems?: ReactNode;
+}
+
 /**
- * A panel being edited in place: its title, its blocks with their gutters, and a blank last line to type into. `slot` sits
- * at the top of an empty panel and `headerAction` beside its unit: both are kept for panel-wide commands.
+ * A panel being edited in place: its title, its blocks with their gutters, and a blank last line to type into. `slot`,
+ * `headerAction` and `menuItems` are the places for panel-wide commands ("Describe a panel" uses all three).
  */
-export function EditablePanel({ panel, fitContent, slot, headerAction }: { panel: Panel; fitContent: boolean; slot?: ReactNode; headerAction?: ReactNode }) {
+export function EditablePanel({ panel, fitContent, slot, headerAction, menuItems }: EditablePanelProps) {
     const { dropTarget } = useEditor();
     const { onDragOver, onDrop, full } = useBlockDrop(panel);
     const endId = toEndId(panel.id);
 
     return (
         <div className={cn('bg-card relative flex min-h-0 flex-col overflow-hidden rounded-xl border', !fitContent && 'h-full', full && 'opacity-60')}>
-            <PanelHeader panel={panel} action={headerAction} />
+            <PanelHeader panel={panel} action={headerAction} menuItems={menuItems} />
             <div onDragOver={onDragOver} onDrop={onDrop} className={cn('@container pr-1 pb-1.5 pl-9', !fitContent && 'min-h-0 flex-1 overflow-y-auto')}>
-                {panel.blocks.length === 0 && slot}
+                {slot}
                 {panel.blocks.map((block, index) => (
                     <EditableBlock key={block.id} panel={panel} index={index} dropEdge={toDropEdge(panel, index, dropTarget)} />
                 ))}

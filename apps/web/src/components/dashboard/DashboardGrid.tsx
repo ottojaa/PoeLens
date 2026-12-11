@@ -4,7 +4,7 @@ import { moveByPixels, resizeByPixels, toColumnWidth } from '@/lib/dashboard/geo
 import { GridPanel } from '@/motion/GridPanel';
 import { PanelGestures, type GestureHandlers } from './dnd';
 import { PanelBar, ResizeHandle } from './edit/PanelChrome';
-import { EditablePanel } from './editor/EditablePanel';
+import { ContentPanel } from './editor/ContentPanel';
 import { Panel, type PanelMode } from './Panel';
 import { useElementWidth } from './use-grid-width';
 import { usePanelKeyboard } from './use-panel-keyboard';
@@ -143,7 +143,7 @@ function WideGrid({ panels, data, mode, editing, onLayout, onEditContent }: Grid
                         style={{ gridColumn: `${panel.x + 1} / span ${panel.w}`, gridRow: `${panel.y + 1} / span ${panel.h}` }}
                     >
                         {mode === 'content' ? (
-                            <EditablePanel panel={panel} fitContent={false} />
+                            <ContentPanel panel={panel} />
                         ) : (
                             <Panel
                                 panel={panel}

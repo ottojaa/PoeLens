@@ -44,6 +44,12 @@ COPY --from=builder /app/libs/shared ./libs/shared
 COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
 COPY --from=builder /app/package.json ./package.json
 
+# Claude Code, which "Describe a panel" runs (`claude -p`, see apps/backend/src/describe). Pinned, as the repo pins its
+# packages (one at least 14 days old when chosen); the backend starts it with updates switched off. `--version` fails
+# the build if the install did not give a working binary.
+ARG CLAUDE_CODE_VERSION=2.1.332
+RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force && claude --version
+
 USER node
 EXPOSE 3100
 

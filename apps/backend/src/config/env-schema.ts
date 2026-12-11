@@ -10,6 +10,9 @@ const MIN_JWT_SECRET_LENGTH = 32;
 
 const DEFAULT_COLLECTOR_CONTACT = 'https://github.com/ottojaa/PoeLens';
 
+/** An env file's `NAME=` (empty) means unset, not an empty value. */
+const optional = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+
 const envSchema = z
     .object({
         // Server
@@ -47,6 +50,13 @@ const envSchema = z
                     .filter(Boolean),
             ),
 
+        // "Describe a panel": Claude Code runs on the server with the owner's own token (from `claude setup-token`) and
+        // only for the owner's account. The box and its routes exist only when both are set.
+        CLAUDE_CODE_OAUTH_TOKEN: optional(z.string().trim().min(1)),
+        DESCRIBE_OWNER_EMAIL: optional(z.string().trim().toLowerCase().email()),
+        // The Claude Code executable: on PATH in the production image; tests point it at a stub.
+        CLAUDE_BIN: z.string().min(1).default('claude'),
+
         // Game data: a daily check for a new PoE2 patch, which then reads the game's tables from GGG's patch CDN. Off
         // unless switched on (production only), so boots, `nx serve` and tests never download the game's files.
         GAME_DATA_ENABLED: z
@@ -66,6 +76,19 @@ const envSchema = z
     .transform((value) => ({ ...value, DATABASE_URL: value.DATABASE_URL ?? DEV_DATABASE_URL, JWT_SECRET: value.JWT_SECRET ?? DEV_JWT_SECRET }));
 
 export type Env = z.infer<typeof envSchema>;
+
+/** What "Describe a panel" needs to run, or null when it is switched off (either value unset). */
+export interface DescribeConfig {
+    token: string;
+    ownerEmail: string;
+    bin: string;
+}
+
+export function toDescribeConfig(env: Pick<Env, 'CLAUDE_CODE_OAUTH_TOKEN' | 'DESCRIBE_OWNER_EMAIL' | 'CLAUDE_BIN'>): DescribeConfig | null {
+    if (!env.CLAUDE_CODE_OAUTH_TOKEN || !env.DESCRIBE_OWNER_EMAIL) return null;
+
+    return { token: env.CLAUDE_CODE_OAUTH_TOKEN, ownerEmail: env.DESCRIBE_OWNER_EMAIL, bin: env.CLAUDE_BIN };
+}
 
 /** Validates an environment (process.env in the app). Throws a ZodError listing every problem. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
