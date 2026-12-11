@@ -9,8 +9,14 @@ export interface InsertTarget {
     replaceId?: string;
 }
 
-/** What the item search is for: the items of a new Price block, more items for one, or the item one is priced in. */
-export type SearchPurpose = { type: 'new'; target: InsertTarget } | { type: 'extend'; blockId: string } | { type: 'quote'; blockId: string };
+/**
+ * What the item search is for: the items of a new Price block, more items for one, or the item one is priced in. A new
+ * block's `transient` says its "/" line came from a block's "+" button, and goes again if nothing is added.
+ */
+export type SearchPurpose =
+    | { type: 'new'; target: InsertTarget; transient?: boolean }
+    | { type: 'extend'; blockId: string }
+    | { type: 'quote'; blockId: string };
 
 /** The one popover the editor has open, anchored to a block (or to a panel's last line, `end:<panel id>`). */
 export type EditorPopover =
@@ -62,6 +68,16 @@ export const toEndId = (panelId: string): string => 'end:' + panelId;
 
 /** The id a panel's title input goes by, for focus requests. */
 export const toTitleId = (panelId: string): string => 'title:' + panelId;
+
+/**
+ * The ids the controls around a block answer to as focus targets, so closing a popover with Escape puts the caret back
+ * where it was opened from: the block's "+" and drag handle, a Price or List block itself, and the two buttons of a Price
+ * block's settings that open the item search.
+ */
+export const toPlusId = (blockId: string): string => 'plus:' + blockId;
+export const toGripId = (blockId: string): string => 'grip:' + blockId;
+export const toDataBlockId = (blockId: string): string => 'block:' + blockId;
+export const toSearchOpenerId = (purpose: 'extend' | 'quote', blockId: string): string => purpose + ':' + blockId;
 
 /** The in-place editor's shared state: the draft's panels and their data, the open popover, focus requests and a drag in progress. */
 export function EditorProvider({
