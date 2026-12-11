@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { ItemRefSchema, LeagueRefSchema, TableRowSchema } from '../api/schemas/prices.js';
+import { LeagueRefSchema } from '../api/schemas/prices.js';
 import { GameSchema } from '../domain/game.js';
 import { UnitChoiceSchema } from '../domain/units.js';
-import { ChartBlockDataSchema, MoversBlockDataSchema, ScreenerBlockDataSchema, TableBlockDataSchema } from './block-data.js';
+import { ListBlockDataSchema, PriceBlockDataSchema } from './block-data.js';
 import { BlockIdSchema } from './block-base.js';
 import { BlockSchema, BlocksSchema, DataBlockSchema } from './blocks.js';
 import { GRID_COLUMNS, MAX_BLOCKS, MAX_DASHBOARDS, MAX_PANEL_ROWS, MAX_PANEL_Y, MAX_PANELS } from './limits.js';
@@ -103,24 +103,8 @@ export const AppendBlockResponseSchema = z.object({
     revision: z.number().int().min(1),
 });
 
-export const TemplatesQuerySchema = z.object({ game: GameSchema });
-
-export const PanelTemplateSchema = z.object({
-    id: z.string().min(1).max(40),
-    name: z.string(),
-    /** One line saying what the panel holds. */
-    description: z.string(),
-    /** A panel ready to place: the client gives it a fresh id and a spot. */
-    panel: PanelSchema,
-});
-
-export const TemplatesResponseSchema = z.object({ templates: z.array(PanelTemplateSchema) });
-
 export type AppendBlockBody = z.infer<typeof AppendBlockBodySchema>;
 export type AppendBlockResponse = z.infer<typeof AppendBlockResponseSchema>;
-export type TemplatesQuery = z.infer<typeof TemplatesQuerySchema>;
-export type PanelTemplate = z.infer<typeof PanelTemplateSchema>;
-export type TemplatesResponse = z.infer<typeof TemplatesResponseSchema>;
 export type DashboardParams = z.infer<typeof DashboardParamsSchema>;
 export type DashboardsQuery = z.infer<typeof DashboardsQuerySchema>;
 export type DashboardsResponse = z.infer<typeof DashboardsResponseSchema>;
@@ -153,48 +137,18 @@ export const DashboardDataBodySchema = z
         { message: 'Block ids must be unique' },
     );
 
-export const ItemBlockDataSchema = z.object({
-    type: z.literal('item'),
-    item: ItemRefSchema,
-    /** Null when the item has no confident price in the league. */
-    row: TableRowSchema.nullable(),
-});
-
-export const PairBlockDataSchema = z.object({
-    type: z.literal('pair'),
-    a: ItemRefSchema,
-    b: ItemRefSchema,
-    /** How many `b` one `a` buys; null when either side has no price. */
-    price: z.number().nullable(),
-    /** The rate's change over 24 hours, in percent (5 is +5%), measured in divine. */
-    h24: z.number().nullable(),
-    /** The rate's daily closes over the last week, oldest first. */
-    sparkline: z.array(z.number()),
-    lowConfidence: z.boolean(),
-    asOf: z.string().datetime().nullable(),
-});
-
-export const BlockDataSchema = z.discriminatedUnion('type', [
-    ItemBlockDataSchema,
-    PairBlockDataSchema,
-    TableBlockDataSchema,
-    MoversBlockDataSchema,
-    ScreenerBlockDataSchema,
-    ChartBlockDataSchema,
-]);
+export const BlockDataSchema = z.discriminatedUnion('type', [PriceBlockDataSchema, ListBlockDataSchema]);
 
 export const DashboardDataResponseSchema = z.object({
     game: GameSchema,
     league: LeagueRefSchema,
     /** The header unit the request resolved to. */
     unit: UnitChoiceSchema,
-    /** By block id. A block that failed, or whose items are gone, is null; notes and headings have no entry. */
+    /** By block id. A block that failed is null; text and headings have no entry. */
     blocks: z.record(BlockIdSchema, BlockDataSchema.nullable()),
 });
 
 export type DataPanel = z.infer<typeof DataPanelSchema>;
 export type DashboardDataBody = z.infer<typeof DashboardDataBodySchema>;
 export type BlockData = z.infer<typeof BlockDataSchema>;
-export type ItemBlockData = z.infer<typeof ItemBlockDataSchema>;
-export type PairBlockData = z.infer<typeof PairBlockDataSchema>;
 export type DashboardDataResponse = z.infer<typeof DashboardDataResponseSchema>;

@@ -10,8 +10,6 @@ import {
     DashboardsQuerySchema,
     DashboardsResponseSchema,
     SaveDashboardBodySchema,
-    TemplatesQuerySchema,
-    TemplatesResponseSchema,
     type AppendBlockBody,
     type AppendBlockResponse,
     type CreateDashboardBody,
@@ -23,8 +21,6 @@ import {
     type DashboardsQuery,
     type DashboardsResponse,
     type SaveDashboardBody,
-    type TemplatesQuery,
-    type TemplatesResponse,
 } from '@poelens/shared';
 import type { FastifyInstance } from 'fastify';
 import { db } from '../../../db/kysely.js';
@@ -34,7 +30,6 @@ import {
     deleteDashboard,
     getDashboardData,
     listDashboards,
-    listTemplates,
     reorderDashboards,
     saveDashboard,
 } from '../../../services/dashboards/index.js';
@@ -89,25 +84,12 @@ export default async function (fastify: FastifyInstance) {
             schema: {
                 tags: ['dashboards'],
                 description:
-                    'The prices behind the item and pair blocks of a set of panels, by block id. Only what the blocks point at is sent: layout, notes and names are not part of the request',
+                    'The prices behind the Price and List blocks of a set of panels, by block id. Only what the blocks point at is sent: layout, text and names are not part of the request',
                 body: DashboardDataBodySchema,
                 response: { 200: DashboardDataResponseSchema },
             },
         },
         async (request) => getDashboardData(db, request.body, request.log),
-    );
-
-    fastify.get<{ Querystring: TemplatesQuery; Reply: TemplatesResponse }>(
-        '/templates',
-        {
-            schema: {
-                tags: ['dashboards'],
-                description: "The panels Add panel offers, with the ids of the items they hold looked up in the game's catalog",
-                querystring: TemplatesQuerySchema,
-                response: { 200: TemplatesResponseSchema },
-            },
-        },
-        async (request) => listTemplates(db, request.query.game),
     );
 
     fastify.post<{ Params: DashboardParams; Body: AppendBlockBody; Reply: AppendBlockResponse }>(

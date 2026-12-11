@@ -4,8 +4,8 @@ export const MAX_DASHBOARDS = 10;
 /** The most panels one dashboard can hold. */
 export const MAX_PANELS = 24;
 
-/** The most blocks one panel can hold. */
-export const MAX_BLOCKS = 12;
+/** The most blocks one panel can hold. Every line of text is a block of its own, so this counts lines too. */
+export const MAX_BLOCKS = 40;
 
 /** The width of the panel grid, in columns. */
 export const GRID_COLUMNS = 12;

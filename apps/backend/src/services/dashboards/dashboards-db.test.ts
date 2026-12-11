@@ -49,7 +49,7 @@ describe.skipIf(SKIP_DB_TESTS)('dashboards against PostgreSQL', () => {
     });
 
     const rows = () => test.db.selectFrom('dashboards').selectAll().where('user_id', '=', userId).orderBy('position').execute();
-    const item = (id: string, itemId: number) => ({ id, v: 1 as const, type: 'item' as const, item: itemId, display: 'compact' as const });
+    const item = (id: string, itemId: number) => ({ id, v: 1 as const, type: 'price' as const, items: [itemId], quote: null, display: 'row' as const, range: '7d' as const });
 
     describe('the starter', () => {
         it('is a Trading dashboard at revision 0 with a fixed id, and reading stores nothing', async () => {
@@ -68,13 +68,16 @@ describe.skipIf(SKIP_DB_TESTS)('dashboards against PostgreSQL', () => {
             const rates = starter?.panels.find((candidate) => candidate.title === 'Currency rates');
             const links = starter?.panels.find((candidate) => candidate.title === 'Useful links');
 
-            expect(rates?.blocks.filter((block) => block.type === 'pair').map((block) => (block.type === 'pair' ? [block.a, block.b] : []))).toEqual([
+            const quoted = rates?.blocks.flatMap((block) => (block.type === 'price' && block.quote !== null ? [[block.items[0], block.quote]] : []));
+
+            expect(quoted).toEqual([
                 [ids['Divine Orb'], ids['Exalted Orb']],
                 [ids['Divine Orb'], ids['Chaos Orb']],
                 [ids['Orb of Annulment'], ids['Exalted Orb']],
             ]);
-            expect(rates?.blocks.some((block) => block.type === 'item')).toBe(false);
-            expect(links?.blocks[0]).toMatchObject({ type: 'note' });
+            // The fixture catalog has no Perfect Chaos Orb, so its row is left out.
+            expect(rates?.blocks.some((block) => block.type === 'price' && block.quote === null)).toBe(false);
+            expect(links?.blocks.map((block) => block.type)).toEqual(['text', 'text', 'text', 'text', 'text']);
         });
 
         it('stores one row at revision 1 on its first save, and refuses a second tab still on revision 0', async () => {
@@ -211,41 +214,41 @@ describe.skipIf(SKIP_DB_TESTS)('dashboards against PostgreSQL', () => {
         const data = (panels: Parameters<typeof getDashboardData>[1]['panels'], unit?: 'auto' | 'divine') =>
             getDashboardData(test.db, { game: 'poe2', league: 'current', ...(unit && { unit }), panels });
 
-        it('prices item blocks in their panel unit, and leaves a missing item null', async () => {
+        it('prices the items of a price block in their panel unit, and leaves a missing item null', async () => {
             const answered = await data([
-                { unit: 'chaos', blocks: [{ id: 'a', type: 'item', item: ids['Divine Orb']! }] },
+                { unit: 'chaos', blocks: [{ id: 'a', type: 'price', items: [ids['Divine Orb']!], quote: null, chart: null }] },
                 {
                     unit: null,
                     blocks: [
-                        { id: 'b', type: 'item', item: ids['Divine Orb']! },
-                        { id: 'c', type: 'item', item: 2_000_000 },
+                        { id: 'b', type: 'price', items: [ids['Divine Orb']!], quote: null, chart: null },
+                        { id: 'c', type: 'price', items: [2_000_000], quote: null, chart: null },
                     ],
                 },
             ]);
 
             expect(answered.unit).toBe('exalted');
-            expect(answered.blocks['a']).toMatchObject({ type: 'item', row: { unit: 'chaos', price: 13.44 } });
-            expect(answered.blocks['b']).toMatchObject({ type: 'item', row: { unit: 'exalted', price: 445.9 } });
-            expect(answered.blocks['c']).toBeNull();
+            expect(answered.blocks['a']).toMatchObject({ type: 'price', entries: [{ kind: 'item', row: { unit: 'chaos', price: 13.44 } }] });
+            expect(answered.blocks['b']).toMatchObject({ type: 'price', entries: [{ kind: 'item', row: { unit: 'exalted', price: 445.9 } }] });
+            expect(answered.blocks['c']).toEqual({ type: 'price', entries: [null] });
         });
 
         it('answers an item with no price as the item and no row', async () => {
             await sql`DELETE FROM prices WHERE item_id = ${ids['Chaos Orb']!}`.execute(test.db);
 
-            const answered = await data([{ unit: null, blocks: [{ id: 'a', type: 'item', item: ids['Chaos Orb']! }] }]);
+            const answered = await data([{ unit: null, blocks: [{ id: 'a', type: 'price', items: [ids['Chaos Orb']!], quote: null, chart: null }] }]);
 
-            expect(answered.blocks['a']).toMatchObject({ type: 'item', item: { id: ids['Chaos Orb'] }, row: null });
+            expect(answered.blocks['a']).toMatchObject({ type: 'price', entries: [{ kind: 'item', item: { id: ids['Chaos Orb'] }, row: null }] });
         });
 
-        it('rates a pair in divine whatever unit the panel is in', async () => {
-            const answered = await data([{ unit: 'chaos', blocks: [{ id: 'p', type: 'pair', a: ids['Divine Orb']!, b: ids['Exalted Orb']! }] }]);
-            const pair = answered.blocks['p'];
+        it('prices an item in its quote, in divine whatever unit the panel is in', async () => {
+            const answered = await data([{ unit: 'chaos', blocks: [{ id: 'p', type: 'price', items: [ids['Divine Orb']!], quote: ids['Exalted Orb']!, chart: null }] }]);
+            const pair = answered.blocks['p']?.type === 'price' ? answered.blocks['p'].entries[0] : null;
 
-            expect(pair).toMatchObject({ type: 'pair', lowConfidence: false });
-            expect(pair?.type === 'pair' ? pair.price : null).toBeCloseTo(445.9, 0);
+            expect(pair).toMatchObject({ kind: 'pair', lowConfidence: false });
+            expect(pair?.kind === 'pair' ? pair.price : null).toBeCloseTo(445.9, 0);
         });
 
-        it('measures a pair change in divine, so Auto does not flatten it to zero', async () => {
+        it('measures a quoted change in divine, so Auto does not flatten it to zero', async () => {
             const earlier = await test.db
                 .insertInto('raw_responses')
                 .values({
@@ -289,17 +292,17 @@ describe.skipIf(SKIP_DB_TESTS)('dashboards against PostgreSQL', () => {
             await insertPoint(ids['Divine Orb']!, 0.5);
             await insertPoint(ids['Exalted Orb']!, 2 * exaltedNow.divine);
 
-            const answered = await data([{ unit: null, blocks: [{ id: 'p', type: 'pair', a: ids['Divine Orb']!, b: ids['Exalted Orb']! }] }], 'auto');
+            const answered = await data([{ unit: null, blocks: [{ id: 'p', type: 'price', items: [ids['Divine Orb']!], quote: ids['Exalted Orb']!, chart: null }] }], 'auto');
 
-            expect(answered.blocks['p']).toMatchObject({ type: 'pair', h24: 300 });
+            expect(answered.blocks['p']).toMatchObject({ type: 'price', entries: [{ kind: 'pair', h24: 300 }] });
         });
 
-        it('flags a pair when a side has low confidence, and has a sparkline of shared days only', async () => {
+        it('flags a quoted item when a side has low confidence, and has a sparkline of shared days only', async () => {
             await sql`UPDATE prices SET low_confidence = true WHERE item_id = ${ids['Exalted Orb']!}`.execute(test.db);
 
-            const answered = await data([{ unit: null, blocks: [{ id: 'p', type: 'pair', a: ids['Divine Orb']!, b: ids['Exalted Orb']! }] }]);
+            const answered = await data([{ unit: null, blocks: [{ id: 'p', type: 'price', items: [ids['Divine Orb']!], quote: ids['Exalted Orb']!, chart: null }] }]);
 
-            expect(answered.blocks['p']).toMatchObject({ type: 'pair', lowConfidence: true, sparkline: [] });
+            expect(answered.blocks['p']).toMatchObject({ type: 'price', entries: [{ kind: 'pair', lowConfidence: true, sparkline: [] }] });
         });
     });
 });

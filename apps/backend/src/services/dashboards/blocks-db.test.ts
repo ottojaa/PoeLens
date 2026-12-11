@@ -4,12 +4,11 @@ import {
     MAX_PANELS,
     NotFoundError,
     ValidationError,
-    filterRows,
-    sortRows,
     type Block,
     type DataBlock,
+    type ListBlockData,
+    type ListDataBlock,
     type Panel,
-    type TableBlockData,
 } from '@poelens/shared';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -21,10 +20,10 @@ import { FakeNinja } from '../../testing/fake-ninja.js';
 import { insertEarlierPrice, insertEarlierRaw, loadItemId, T } from '../../testing/seed-history.js';
 import { createTestDatabase, SKIP_DB_TESTS, type TestDatabase } from '../../testing/test-database.js';
 import { getTable } from '../prices/index.js';
-import { appendBlock, getDashboardData, listDashboards, listTemplates, saveDashboard } from './index.js';
+import { appendBlock, getDashboardData, listDashboards, saveDashboard } from './index.js';
 import { toStarterId } from './starter-id.js';
 
-const note = (id: string): Block => ({ id, v: 1, type: 'note', markdown: id });
+const note = (id: string): Block => ({ id, v: 1, type: 'text', markdown: id });
 
 function panel(id: string, blocks: Panel['blocks'], rect: Partial<Panel> = {}): Panel {
     return { id, title: id, x: 0, y: 0, w: 4, h: 6, hideOnPhone: false, unit: null, blocks, ...rect };
@@ -63,143 +62,122 @@ describe.skipIf(SKIP_DB_TESTS)('the data blocks and append against PostgreSQL', 
         getDashboardData(test.db, { game: 'poe2', league: 'current', panels: [{ unit, blocks }] }, undefined, new Date(T + 5 * 60_000));
     const stored = () => test.db.selectFrom('dashboards').selectAll().where('user_id', '=', userId).orderBy('position').execute();
 
-    describe('table', () => {
-        const base = {
-            id: 't',
-            type: 'table' as const,
-            category: 'Currency',
-            sort: 'price' as const,
-            dir: 'desc' as const,
-            q: '',
-            minLiquidity: 0,
-            hideLowConfidence: true,
+    describe('list', () => {
+        const base: ListDataBlock = {
+            id: 'l',
+            type: 'list',
+            scope: { categories: ['Currency'] },
+            rank: 'price',
+            window: '24h',
+            minListings: 0,
+            minValue: 0,
+            minValueUnit: 'divine',
+            minChangePct: 0,
             limit: 5,
         };
+        const list = async (block: Partial<ListDataBlock>, unit: 'auto' | 'divine' | 'exalted' | null = null) =>
+            (await data([{ ...base, ...block }], unit)).blocks['l'] as ListBlockData;
+        const names = (rows: ListBlockData['rows']) => rows.map((row) => row.item.name);
 
-        it("shows the top rows of the economy view's own sort and filter, and says how many matched", async () => {
-            for (const view of [
-                { sort: 'price' as const, dir: 'desc' as const, q: '', minLiquidity: 0 },
-                { sort: 'name' as const, dir: 'asc' as const, q: 'orb', minLiquidity: 0 },
-                { sort: 'liquidity' as const, dir: 'desc' as const, q: '', minLiquidity: 50 },
-                { sort: 'h24' as const, dir: 'asc' as const, q: 'of', minLiquidity: 0 },
-            ]) {
-                const answered = (await data([{ ...base, ...view }])).blocks['t'] as TableBlockData;
-                const table = await getTable(test.db, {
-                    game: 'poe2',
-                    league: 'current',
-                    category: 'Currency',
-                    unit: 'exalted',
-                    includeLowConfidence: false,
-                    sparkline: true,
-                });
-                const expected = sortRows(filterRows(table.rows, view.q, view.minLiquidity), view.sort, view.dir);
-
-                expect(expected.length).toBeGreaterThan(0);
-                expect(answered.rows.map((row) => row.item.id)).toEqual(expected.slice(0, 5).map((row) => row.item.id));
-                expect(answered.total).toBe(expected.length);
-            }
-        });
-
-        it("carries each row's sparkline, so the trend column never needs a second request", async () => {
-            await insertEarlierPrice(test.db, earlier, ids['Divine Orb']!, 30, { divineFactor: 2 });
-
-            const answered = (await data([{ ...base, q: 'divine' }])).blocks['t'] as TableBlockData;
-
-            expect(answered.rows[0]?.item.name).toBe('Divine Orb');
-            expect(answered.rows[0]?.sparkline?.length).toBeGreaterThan(1);
-        });
-
-        it('keeps low-confidence rows, flagged, only when told to', async () => {
-            await sql`UPDATE prices SET low_confidence = true WHERE item_id = ${ids['Divine Orb']!}`.execute(test.db);
-
-            const hidden = (await data([{ ...base, limit: 50 }])).blocks['t'] as TableBlockData;
-            const shown = (await data([{ ...base, limit: 50, hideLowConfidence: false }])).blocks['t'] as TableBlockData;
-
-            expect(hidden.rows.some((row) => row.item.name === 'Divine Orb')).toBe(false);
-            expect(shown.rows.find((row) => row.item.name === 'Divine Orb')?.lowConfidence).toBe(true);
-        });
-
-        it('prices each panel in its own unit, even for two identical tables', async () => {
-            const answered = await getDashboardData(test.db, {
-                game: 'poe2',
-                league: 'current',
-                panels: [
-                    { unit: 'divine', blocks: [{ ...base, id: 'a', q: 'divine' }] },
-                    { unit: 'chaos', blocks: [{ ...base, id: 'b', q: 'divine' }] },
-                ],
-            });
-
-            expect((answered.blocks['a'] as TableBlockData).rows[0]).toMatchObject({ unit: 'divine', price: 1 });
-            expect((answered.blocks['b'] as TableBlockData).rows[0]).toMatchObject({ unit: 'chaos', price: 13.44 });
-        });
-    });
-
-    describe('movers and screener', () => {
         beforeEach(async () => {
-            await insertEarlierPrice(test.db, earlier, ids['Divine Orb']!, 3, { divineFactor: 1.5 });
-            await insertEarlierPrice(test.db, earlier, ids['Exalted Orb']!, 3, { divineFactor: 0.8 });
             await insertEarlierPrice(test.db, earlier, ids['Divine Orb']!, 24, { divineFactor: 1.5 });
             await insertEarlierPrice(test.db, earlier, ids['Exalted Orb']!, 24, { divineFactor: 0.8 });
         });
 
-        const screener = {
-            id: 's',
-            type: 'screener' as const,
-            scope: { categories: ['Currency'] },
-            windowHours: 3,
-            direction: 'up' as const,
-            minChangePct: 20,
-            minLiquidity: 0,
-            minDivine: null,
-            limit: 5,
-        };
+        it('ranks by value, filtered by liquidity, and says how many passed', async () => {
+            const table = await getTable(test.db, {
+                game: 'poe2',
+                league: 'current',
+                category: 'Currency',
+                unit: 'divine',
+                includeLowConfidence: false,
+                sparkline: false,
+            });
+            const expected = table.rows.filter((row) => (row.liquidity?.value ?? 0) >= 50).sort((a, b) => b.prices.divine - a.prices.divine || a.item.name.localeCompare(b.item.name));
+            const answered = await list({ minListings: 50 }, 'divine');
 
-        it('lists the screener rows with the change over the window', async () => {
-            const answered = (await data([screener], 'divine')).blocks['s'];
+            expect(expected.length).toBeGreaterThan(5);
+            expect(names(answered.rows)).toEqual(names(expected.slice(0, 5)));
+            expect(answered).toMatchObject({ unit: 'divine', total: expected.length, fallers: [] });
+        });
 
-            expect(answered).toMatchObject({ type: 'screener', unit: 'divine' });
-            expect(answered?.type === 'screener' ? answered.rows.map((row) => [row.item.name, row.windowChange]) : []).toEqual([['Divine Orb', 50]]);
+        it('keeps only items worth at least the floor, in the unit the floor is in', async () => {
+            const answered = await list({ minValue: 100, minValueUnit: 'exalted', limit: 50 }, 'divine');
+
+            expect(answered.rows.length).toBeGreaterThan(0);
+            expect(answered.rows.every((row) => row.prices.exalted >= 100)).toBe(true);
+            expect(answered.total).toBe(answered.rows.length);
+        });
+
+        it('ranks risers, fallers, or both side by side over the window', async () => {
+            expect(names((await list({ rank: 'risers' }, 'divine')).rows)).toEqual(['Divine Orb']);
+            expect(names((await list({ rank: 'fallers' }, 'divine')).rows)).toEqual(['Exalted Orb']);
+
+            const both = await list({ rank: 'risers_and_fallers' }, 'divine');
+
+            expect([names(both.rows), names(both.fallers), both.total]).toEqual([['Divine Orb'], ['Exalted Orb'], 2]);
+        });
+
+        it('leaves out moves smaller than the threshold, and moves outside the window', async () => {
+            const strong = await list({ rank: 'risers_and_fallers', minChangePct: 30 }, 'divine');
+            const hour = await list({ rank: 'risers_and_fallers', window: '1h' }, 'divine');
+
+            expect([names(strong.rows), names(strong.fallers)]).toEqual([['Divine Orb'], []]);
+            expect([hour.rows, hour.fallers]).toEqual([[], []]);
         });
 
         it('ranks under Auto in the default unit but shows each row in the unit it reads best in', async () => {
-            const answered = (await data([screener], 'auto')).blocks['s'];
+            const answered = await list({ rank: 'risers' }, 'auto');
 
-            expect(answered).toMatchObject({ type: 'screener', unit: 'exalted' });
-            expect(answered?.type === 'screener' ? answered.rows[0] : null).toMatchObject({ item: { name: 'Divine Orb' }, windowChange: 50 });
+            expect(answered.unit).toBe('exalted');
+            expect(answered.rows[0]).toMatchObject({ item: { name: 'Divine Orb' }, unit: 'divine', change: { h24: 50 } });
         });
 
-        it('answers the movers of a scope in their window', async () => {
-            const answered = (await data([{ id: 'm', type: 'movers', scope: { categories: ['Currency'] }, window: '24h', limit: 3 }], 'divine')).blocks['m'];
+        it('never lists a low-confidence price', async () => {
+            await sql`UPDATE prices SET low_confidence = true WHERE item_id = ${ids['Divine Orb']!}`.execute(test.db);
 
-            expect(answered?.type === 'movers' ? answered.risers[0]?.item.name : null).toBe('Divine Orb');
-            expect(answered?.type === 'movers' ? answered.fallers[0]?.item.name : null).toBe('Exalted Orb');
+            expect(names((await list({ limit: 50 })).rows)).not.toContain('Divine Orb');
+        });
+
+        it('prices each panel in its own unit, even for two identical lists', async () => {
+            const answered = await getDashboardData(test.db, {
+                game: 'poe2',
+                league: 'current',
+                panels: [
+                    { unit: 'divine', blocks: [{ ...base, id: 'a', limit: 1 }] },
+                    { unit: 'chaos', blocks: [{ ...base, id: 'b', limit: 1 }] },
+                ],
+            });
+
+            expect((answered.blocks['a'] as ListBlockData).rows[0]).toMatchObject({ unit: 'divine' });
+            expect((answered.blocks['b'] as ListBlockData).rows[0]).toMatchObject({ unit: 'chaos' });
         });
     });
 
-    describe('chart', () => {
+    describe('price charts', () => {
         it('draws an item in the panel unit, and a pair as one divided by the other', async () => {
             await insertEarlierPrice(test.db, earlier, ids['Divine Orb']!, 2, { divineFactor: 2 });
             await insertEarlierPrice(test.db, earlier, ids['Exalted Orb']!, 2, { divineFactor: 4 });
 
             const answered = await data(
                 [
-                    { id: 'c', type: 'chart', item: ids['Divine Orb']!, quote: null, range: '24h' },
-                    { id: 'p', type: 'chart', item: ids['Divine Orb']!, quote: ids['Exalted Orb']!, range: '24h' },
+                    { id: 'c', type: 'price', items: [ids['Divine Orb']!], quote: null, chart: '24h' },
+                    { id: 'p', type: 'price', items: [ids['Divine Orb']!], quote: ids['Exalted Orb']!, chart: '24h' },
                 ],
                 'exalted',
             );
-            const single = answered.blocks['c'];
-            const pair = answered.blocks['p'];
+            const single = answered.blocks['c']?.type === 'price' ? answered.blocks['c'].entries[0] : null;
+            const pair = answered.blocks['p']?.type === 'price' ? answered.blocks['p'].entries[0] : null;
 
-            expect(single).toMatchObject({ type: 'chart', unit: 'exalted', quote: null, item: { name: 'Divine Orb' } });
-            expect(pair).toMatchObject({ type: 'chart', unit: null, quote: { name: 'Exalted Orb' } });
-            expect(pair?.type === 'chart' ? pair.points.length : 0).toBe(2);
+            expect(single).toMatchObject({ kind: 'chart', unit: 'exalted', quote: null, item: { name: 'Divine Orb' } });
+            expect(pair).toMatchObject({ kind: 'chart', unit: null, quote: { name: 'Exalted Orb' } });
+            expect(pair?.kind === 'chart' ? pair.points.length : 0).toBe(2);
         });
 
-        it('answers an item the catalog no longer has as null', async () => {
-            const answered = await data([{ id: 'gone', type: 'chart', item: 2_000_000, quote: null, range: '7d' }]);
+        it('draws one chart per item, and answers an item the catalog no longer has as null in its place', async () => {
+            const answered = await data([{ id: 'two', type: 'price', items: [ids['Divine Orb']!, 2_000_000], quote: null, chart: '7d' }]);
 
-            expect(answered.blocks['gone']).toBeNull();
+            expect(answered.blocks['two']).toMatchObject({ type: 'price', entries: [{ kind: 'chart', item: { name: 'Divine Orb' } }, null] });
         });
 
         it('starts a league range when the league was first seen, leaving out older prices a 7-day range shows', async () => {
@@ -207,14 +185,14 @@ describe.skipIf(SKIP_DB_TESTS)('the data blocks and append against PostgreSQL', 
             await insertEarlierPrice(test.db, earlier, ids['Divine Orb']!, 30, { divineFactor: 2 });
 
             const answered = await data([
-                { id: 'week', type: 'chart', item: ids['Divine Orb']!, quote: null, range: '7d' },
-                { id: 'league', type: 'chart', item: ids['Divine Orb']!, quote: null, range: 'league' },
+                { id: 'week', type: 'price', items: [ids['Divine Orb']!], quote: null, chart: '7d' },
+                { id: 'league', type: 'price', items: [ids['Divine Orb']!], quote: null, chart: 'league' },
             ]);
 
             const toTimes = (id: string) => {
-                const block = answered.blocks[id];
+                const entry = answered.blocks[id]?.type === 'price' ? answered.blocks[id].entries[0] : null;
 
-                return block?.type === 'chart' ? block.points.map((point) => Date.parse(point.time)) : [];
+                return entry?.kind === 'chart' ? entry.points.map((point) => Date.parse(point.time)) : [];
             };
 
             // League points are daily, so the first one is stamped at the start of the day the league was first seen.
@@ -226,23 +204,23 @@ describe.skipIf(SKIP_DB_TESTS)('the data blocks and append against PostgreSQL', 
     });
 
     describe('appending a block', () => {
-        const table: Block = {
+        const list: Block = {
             id: 'client',
             v: 1,
-            type: 'table',
-            category: 'Currency',
-            sort: 'price',
-            dir: 'desc',
-            q: '',
-            minLiquidity: 0,
-            hideLowConfidence: true,
-            columns: [],
+            type: 'list',
+            scope: { categories: ['Currency'] },
+            rank: 'price',
+            window: '24h',
+            minListings: 0,
+            minValue: 0,
+            minValueUnit: 'divine',
+            minChangePct: 0,
             limit: 10,
         };
 
         it('puts it in a new panel on the starter, stores the starter and bumps the revision', async () => {
             const id = toStarterId(userId, 'poe2');
-            const added = await appendBlock(test.db, userId, id, { block: table, title: 'Currency' });
+            const added = await appendBlock(test.db, userId, id, { block: list, title: 'Currency' });
             const [row] = await stored();
 
             expect(added.revision).toBe(1);
@@ -254,7 +232,7 @@ describe.skipIf(SKIP_DB_TESTS)('the data blocks and append against PostgreSQL', 
 
             expect(dashboard.revision).toBe(1);
             expect(created).toMatchObject({ title: 'Currency', x: 0, unit: null });
-            expect(created?.blocks).toEqual([{ ...table, id: added.blockId }]);
+            expect(created?.blocks).toEqual([{ ...list, id: added.blockId }]);
             expect(dashboard.panels.length).toBeGreaterThan(1);
             expect(created!.y).toBeGreaterThanOrEqual(Math.max(...dashboard.panels.filter((other) => other !== created).map((other) => other.y + other.h)));
         });
@@ -266,7 +244,7 @@ describe.skipIf(SKIP_DB_TESTS)('the data blocks and append against PostgreSQL', 
                 name: 'Trading',
                 panels: [panel('a', [note('n1')]), panel('b', [note('n2')], { x: 4 })],
             });
-            const added = await appendBlock(test.db, userId, id, { block: table, panelId: 'b' });
+            const added = await appendBlock(test.db, userId, id, { block: list, panelId: 'b' });
             const after = (await listDashboards(test.db, userId, 'poe2')).dashboards[0]!;
 
             expect(added).toMatchObject({ panelId: 'b', revision: saved.revision + 1 });
@@ -278,7 +256,7 @@ describe.skipIf(SKIP_DB_TESTS)('the data blocks and append against PostgreSQL', 
             const id = toStarterId(userId, 'poe2');
             const saved = await saveDashboard(test.db, userId, id, { revision: 0, name: 'Trading', panels: [panel('a', [note('n1')])] });
 
-            await appendBlock(test.db, userId, id, { block: table, panelId: 'a' });
+            await appendBlock(test.db, userId, id, { block: list, panelId: 'a' });
 
             const stale = saveDashboard(test.db, userId, id, { revision: saved.revision, name: 'Trading', panels: [panel('a', [note('n1'), note('n3')])] });
 
@@ -288,8 +266,8 @@ describe.skipIf(SKIP_DB_TESTS)('the data blocks and append against PostgreSQL', 
 
         it('gives two appends of the same block different ids, and two revisions', async () => {
             const id = toStarterId(userId, 'poe2');
-            const first = await appendBlock(test.db, userId, id, { block: table });
-            const second = await appendBlock(test.db, userId, id, { block: table });
+            const first = await appendBlock(test.db, userId, id, { block: list });
+            const second = await appendBlock(test.db, userId, id, { block: list });
 
             expect(second.revision).toBe(first.revision + 1);
             expect(second.blockId).not.toBe(first.blockId);
@@ -304,104 +282,32 @@ describe.skipIf(SKIP_DB_TESTS)('the data blocks and append against PostgreSQL', 
             );
 
             await saveDashboard(test.db, userId, id, { revision: 0, name: 'Trading', panels: [panel('full', full)] });
-            await expect(appendBlock(test.db, userId, id, { block: table, panelId: 'nope' })).rejects.toBeInstanceOf(NotFoundError);
-            await expect(appendBlock(test.db, userId, id, { block: table, panelId: 'full' })).rejects.toBeInstanceOf(ValidationError);
-            await expect(appendBlock(test.db, userId, id, { block: { ...table, category: 'Nothing' } })).rejects.toMatchObject({
+            await expect(appendBlock(test.db, userId, id, { block: list, panelId: 'nope' })).rejects.toBeInstanceOf(NotFoundError);
+            await expect(appendBlock(test.db, userId, id, { block: list, panelId: 'full' })).rejects.toBeInstanceOf(ValidationError);
+            await expect(appendBlock(test.db, userId, id, { block: { ...list, scope: { categories: ['Nothing'] } } })).rejects.toMatchObject({
                 details: { categories: ['Nothing'] },
             });
             await expect(
-                appendBlock(test.db, userId, id, { block: { id: 'c', v: 1, type: 'chart', item: 2_000_000, quote: null, range: '7d' } }),
+                appendBlock(test.db, userId, id, { block: { id: 'c', v: 1, type: 'price', items: [2_000_000], quote: null, display: 'chart', range: '7d' } }),
             ).rejects.toMatchObject({
                 details: { itemIds: [2_000_000] },
             });
             await saveDashboard(test.db, userId, id, { revision: 1, name: 'Trading', panels: crowded });
-            await expect(appendBlock(test.db, userId, id, { block: table })).rejects.toBeInstanceOf(ValidationError);
+            await expect(appendBlock(test.db, userId, id, { block: list })).rejects.toBeInstanceOf(ValidationError);
 
             const other = await seedUser(test.db, { email: 'bob@example.com' });
 
-            await expect(appendBlock(test.db, other, id, { block: table })).rejects.toBeInstanceOf(NotFoundError);
+            await expect(appendBlock(test.db, other, id, { block: list })).rejects.toBeInstanceOf(NotFoundError);
             expect((await stored())[0]?.revision).toBe(2);
         });
 
         it('keeps every append when many arrive at once', async () => {
             const id = toStarterId(userId, 'poe2');
-            const results = await Promise.all(Array.from({ length: 6 }, () => appendBlock(test.db, userId, id, { block: table })));
+            const results = await Promise.all(Array.from({ length: 6 }, () => appendBlock(test.db, userId, id, { block: list })));
             const after = (await listDashboards(test.db, userId, 'poe2')).dashboards[0]!;
 
             expect(results.map((result) => result.revision).sort()).toEqual([1, 2, 3, 4, 5, 6]);
             expect(results.every((result) => after.panels.some((candidate) => candidate.id === result.panelId))).toBe(true);
-        });
-    });
-
-    describe('templates', () => {
-        const catalog = async (names: string[]) => {
-            for (const name of names) {
-                const { id } = await test.db
-                    .insertInto('items')
-                    .values({ game: 'poe2', name, base_type: null, category: 'UniqueAccessories', icon: null })
-                    .returning('id')
-                    .executeTakeFirstOrThrow();
-
-                ids[name] = id;
-            }
-        };
-
-        it("has the five templates with the design's descriptions, in order", async () => {
-            const { templates } = await listTemplates(test.db, 'poe2');
-
-            expect(templates.map((template) => [template.name, template.description])).toEqual([
-                ['Currency rates', '3 pairs, an item and a note'],
-                ['Chase uniques', 'A heading, 2 item cards and a price chart'],
-                ['Rising fast', 'A screener: +20% in 3 h, 50+ listings, 1+ div'],
-                ['Useful links', 'A note with your links'],
-                ['Blank', 'An empty panel. Add blocks yourself.'],
-            ]);
-        });
-
-        it("points at the catalog's real item ids", async () => {
-            await catalog(['Headhunter', 'Original Sin']);
-
-            const { templates } = await listTemplates(test.db, 'poe2');
-            const rates = templates.find((template) => template.id === 'currency-rates')!.panel;
-            const chase = templates.find((template) => template.id === 'chase-uniques')!.panel;
-
-            expect(rates.blocks.filter((block) => block.type === 'pair').map((block) => (block.type === 'pair' ? [block.a, block.b] : []))).toEqual([
-                [ids['Divine Orb'], ids['Exalted Orb']],
-                [ids['Divine Orb'], ids['Chaos Orb']],
-                [ids['Orb of Annulment'], ids['Exalted Orb']],
-            ]);
-            expect(chase.blocks.map((block) => block.type)).toEqual(['heading', 'item', 'item', 'chart']);
-            expect(chase.blocks.filter((block) => block.type === 'item').map((block) => (block.type === 'item' ? [block.item, block.display] : []))).toEqual([
-                [ids['Headhunter'], 'card'],
-                [ids['Original Sin'], 'card'],
-            ]);
-            expect(chase.blocks[3]).toMatchObject({ type: 'chart', item: ids['Original Sin'], quote: null });
-        });
-
-        it('leaves out the items the catalog does not have', async () => {
-            await catalog(['Headhunter']);
-
-            const chase = (await listTemplates(test.db, 'poe2')).templates.find((template) => template.id === 'chase-uniques')!.panel;
-
-            expect(chase.blocks.map((block) => block.type)).toEqual(['heading', 'item', 'chart']);
-        });
-
-        it('has the rising rule as drawn, and a panel that saves as is', async () => {
-            const { templates } = await listTemplates(test.db, 'poe2');
-            const rising = templates.find((template) => template.id === 'rising-fast')!.panel;
-
-            expect(rising.blocks[0]).toMatchObject({ type: 'screener', windowHours: 3, minChangePct: 20, minLiquidity: 50, minDivine: 1, direction: 'up' });
-
-            let revision = 0;
-
-            for (const template of templates) {
-                const id = toStarterId(userId, 'poe2');
-                const saved = await saveDashboard(test.db, userId, id, { revision, name: 'Trading', panels: [{ ...template.panel, x: 0, y: 0 }] });
-
-                revision = saved.revision;
-            }
-
-            expect(revision).toBe(5);
         });
     });
 });

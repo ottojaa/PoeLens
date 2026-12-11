@@ -116,8 +116,9 @@ describe.skipIf(SKIP_DB_TESTS)('dashboard routes for signed-in users', () => {
                 {
                     unit: null,
                     blocks: [
-                        { id: 'i', type: 'item', item: divine },
-                        { id: 'p', type: 'pair', a: divine, b: exalted },
+                        { id: 'i', type: 'price', items: [divine], quote: null, chart: null },
+                        { id: 'p', type: 'price', items: [divine], quote: exalted, chart: null },
+                        { id: 'l', type: 'list', scope: { group: 'all' }, rank: 'risers_and_fallers', window: '24h', minListings: 0, minValue: 0, minValueUnit: 'divine', minChangePct: 0, limit: 3 },
                     ],
                 },
             ],
@@ -125,7 +126,8 @@ describe.skipIf(SKIP_DB_TESTS)('dashboard routes for signed-in users', () => {
         const body = DashboardDataResponseSchema.parse(res.json());
 
         expect(res.statusCode).toBe(200);
-        expect(Object.keys(body.blocks).sort()).toEqual(['i', 'p']);
-        expect(body.blocks['p']).toMatchObject({ type: 'pair' });
+        expect(Object.keys(body.blocks).sort()).toEqual(['i', 'l', 'p']);
+        expect(body.blocks['p']).toMatchObject({ type: 'price', entries: [{ kind: 'pair' }] });
+        expect(body.blocks['l']).toMatchObject({ type: 'list' });
     });
 });
