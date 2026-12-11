@@ -8,6 +8,7 @@ import { registerDraftTools, type PanelDraft } from './tools/draft.js';
 import { registerGameCampaignTools } from './tools/game-campaign.js';
 import { registerGameDataTools } from './tools/game-data.js';
 import { registerMoverTools } from './tools/movers.js';
+import { registerPlayerGuide } from './tools/player-guide.js';
 import { registerPriceTools } from './tools/prices.js';
 import { registerWatchlistTools } from './tools/watchlist.js';
 
@@ -20,6 +21,10 @@ const INSTRUCTIONS = [
     'Each write answers with the new revision; a write on an old revision is refused, because the dashboard changed elsewhere: read it again and redo the change.',
     "PoeLens also has Path of Exile 2 game data read from the current patch's own files: gems (tier, tags, weapon, required level), campaign quest rewards, areas and ascendancy passives (get_gem, find_gems, get_gem_acquisition, get_quest_rewards, get_ascendancy, search_game_data).",
     'Prefer it over what you remember about PoE2, which may predate the patch: every answer names the patch it comes from, and parts marked inferred or not in the data should be passed on as such.',
+    'The user is an experienced PoE2 player looking up items, gems, prices and what fits their build. Answer like a fellow player: straight to the point, no explaining basics or slang, but never trim the detail that decides the answer.',
+    "This is PoE2, not PoE1: crafting, support gems (sockets are in the skill gem) and damage conversion work differently, so don't carry PoE1 mechanics over; where PoeLens data lacks something, say you aren't sure.",
+    "Name each price's source. For what fits a build, work from the build link the user gives, return at most three picks, best first, and say when nothing fits. Don't rank builds or predict prices.",
+    'For item picks, crafting or corrupting, damage conversion, support gems, defences, prices or levelling, first read that topic with get_player_guide (one topic per call; no topic lists them).',
 ].join(' ');
 
 const DRAFT_INSTRUCTIONS = [
@@ -51,6 +56,7 @@ export function createMcpServer(options: McpServerOptions): McpServer {
     registerGameDataTools(server, ctx);
     registerGameCampaignTools(server, ctx);
     registerDashboardTools(server, ctx);
+    registerPlayerGuide(server);
 
     return server;
 }

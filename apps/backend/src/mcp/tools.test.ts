@@ -130,7 +130,7 @@ describe.skipIf(SKIP_DB_TESTS)('the MCP tools, through the SDK client against th
         (await test.db.selectFrom('watchlist_items').select('item_id').where('user_id', '=', aliceId).execute()).map((row) => row.item_id);
     const occurrences = (text: string, part: string) => text.split(part).length - 1;
 
-    it('lists the price, watchlist, game-data and dashboard tools, the reads read-only and the watchlist writes idempotent writes', async () => {
+    it('lists the price, watchlist, game-data, dashboard and player-guide tools, the reads read-only and the watchlist writes idempotent writes', async () => {
         const client = await connect();
         const { tools } = await client.listTools();
         const byName = new Map(tools.map((tool) => [tool.name, tool]));
@@ -148,6 +148,7 @@ describe.skipIf(SKIP_DB_TESTS)('the MCP tools, through the SDK client against th
                 'watch_item',
                 ...gameData,
                 ...dashboardTools,
+                'get_player_guide',
             ].sort(),
         );
 
@@ -159,6 +160,7 @@ describe.skipIf(SKIP_DB_TESTS)('the MCP tools, through the SDK client against th
             'get_watchlist',
             'list_dashboards',
             'get_panel',
+            'get_player_guide',
             ...gameData,
         ]) {
             expect(byName.get(name)?.annotations).toMatchObject({ readOnlyHint: true });
