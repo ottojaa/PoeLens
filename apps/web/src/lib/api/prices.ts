@@ -10,7 +10,7 @@ import {
     type HistoryRange,
     type UnitChoice,
 } from '@poelens/shared';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { fetchApi } from './client';
 
 /** Prices change about hourly (PoE 2), so the open page checks for new ones every five minutes, and when the window regains focus. */
@@ -61,15 +61,22 @@ export function useTable(scope: PriceScope, category: string, includeLowConfiden
     });
 }
 
-/** The Currency category without sparklines, in the game's default unit: its Divine Orb row's `prices` are the exchange rates between units. */
-export function useCurrencyRows(scope: PriceScope) {
-    return useQuery({
-        queryKey: ['currency-rows', scope.game, scope.league],
+/**
+ * The Currency category without sparklines, in the game's default unit: one answer for everything that needs the
+ * currencies' own rows (exchange rates, the units' pictures).
+ */
+export function currencyRowsOptions({ game, league }: Pick<PriceScope, 'game' | 'league'>) {
+    return queryOptions({
+        queryKey: ['currency-rows', game, league],
         queryFn: () =>
-            fetchApi('/prices/table' + toQuery({ ...scope, unit: 'exalted', category: 'Currency', includeLowConfidence: true }), TableResponseSchema),
-        // No placeholder: another league's rates would sit in this league's meta line until its own arrive.
-        refetchInterval: REFRESH_INTERVAL_MS,
+            fetchApi('/prices/table' + toQuery({ game, league, unit: 'exalted', category: 'Currency', includeLowConfidence: true }), TableResponseSchema),
     });
+}
+
+/** The Currency rows, kept fresh: the Divine Orb row's `prices` are the exchange rates between units. */
+export function useCurrencyRows(scope: PriceScope) {
+    // No placeholder: another league's rates would sit in this league's meta line until its own arrive.
+    return useQuery({ ...currencyRowsOptions(scope), refetchInterval: REFRESH_INTERVAL_MS });
 }
 
 /** The latest price of up to `MAX_LATEST_ITEMS` items, low-confidence ones included (they come back flagged). */
