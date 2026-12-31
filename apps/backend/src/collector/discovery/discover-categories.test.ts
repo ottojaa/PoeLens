@@ -130,6 +130,42 @@ describe('discoverCategories', () => {
         expect(warnings).toEqual(['No tracked category has any item of GGG\'s trade group "Waystones" (1 items)']);
     });
 
+    it('gives up on answers that never come, so that the next price cycle starts on time', async () => {
+        const { ninja, store, cycle } = setup();
+
+        await cycle();
+
+        const answer = ninja.get.bind(ninja);
+
+        ninja.tradeStatic = tradeStatic([{ id: 'Echoes' }, { id: 'Sigils' }]);
+        ninja.calls = [];
+
+        const warnings: string[] = [];
+        const added = await discoverCategories(
+            {
+                adapter: createPoeNinjaPoe2Adapter(),
+                store,
+                fetcher: {
+                    get: (url, etag, signal) =>
+                        url === TRADE_STATIC_URL
+                            ? answer(url, etag)
+                            : new Promise((_resolve, reject) => {
+                                  ninja.calls.push({ url, etag });
+                                  signal?.addEventListener('abort', () => reject(new Error('Timed out')));
+                              }),
+                },
+                log: { info: () => undefined, warn: (message) => void warnings.push(message) },
+                now: () => new Date(START + 24 * HOUR),
+                maxDurationMs: 50,
+            },
+            store.leagues,
+        );
+
+        expect(added).toEqual([]);
+        expect(ninja.calls).toHaveLength(2);
+        expect(warnings[0]).toBe('Category discovery could not check Echoes: Timed out');
+    });
+
     it('does not run when the cycle was told to stop', async () => {
         const { ninja, store } = setup();
         const abort = new AbortController();

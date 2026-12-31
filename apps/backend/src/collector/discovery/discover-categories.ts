@@ -13,6 +13,12 @@ export const DISCOVERY_INTERVAL_MS = 24 * 60 * 60 * 1_000;
 /** Far more candidates than GGG's list has ever held: a changed list must not turn into a flood of requests. */
 const MAX_CANDIDATES = 20;
 
+/**
+ * The longest a run may take. It runs inside the price cycle, so slow answers must not eat into the time before the next
+ * one: a normal run takes seconds, and candidates left over wait for the next day.
+ */
+const MAX_DURATION_MS = 3 * 60_000;
+
 export interface DiscoveryLog {
     info(message: string): void;
     warn(message: string): void;
@@ -25,6 +31,7 @@ export interface DiscoveryDeps {
     log: DiscoveryLog;
     now?: () => Date;
     signal?: AbortSignal;
+    maxDurationMs?: number;
 }
 
 function toMessage(error: unknown): string {
@@ -123,8 +130,10 @@ async function runDiscovery(deps: DiscoveryDeps, leagues: LeagueRecord[], counts
  * It cannot find a new stash category (uniques), nor an exchange category poe.ninja names differently from GGG. Those
  * need an entry in `BUILT_IN_CATEGORIES`; the second kind shows as the "No tracked category has any item" warning.
  */
-export async function discoverCategories(deps: DiscoveryDeps, leagues: LeagueRecord[]): Promise<Category[]> {
-    const { adapter, store, log } = deps;
+export async function discoverCategories(options: DiscoveryDeps, leagues: LeagueRecord[]): Promise<Category[]> {
+    const { adapter, store, log } = options;
+    const timeout = AbortSignal.timeout(options.maxDurationMs ?? MAX_DURATION_MS);
+    const deps = { ...options, signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout };
     const now = (deps.now ?? (() => new Date()))();
     const counts: RunSummary = { status: 'success', error: null, requests: 0, unchanged: 0, stored: 0, priceRows: 0, parseErrors: 0, fetchErrors: 0 };
     let added: Category[] = [];
