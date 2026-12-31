@@ -133,7 +133,15 @@ describe.skipIf(SKIP_DB_TESTS)('a category discovered at run time', () => {
     });
 
     it('is added once, and a tracked category is never changed by discovery', async () => {
-        await addCategories(test.db, 'poe2', [{ ...ECHOES, label: 'Other' }, { ...ECHOES, id: 'Currency', label: 'Other' }], new Date());
+        await addCategories(
+            test.db,
+            'poe2',
+            [
+                { ...ECHOES, label: 'Other' },
+                { ...ECHOES, id: 'Currency', label: 'Other' },
+            ],
+            new Date(),
+        );
 
         expect(await loadCategories(test.db, 'poe2')).toEqual([...BUILT_IN_CATEGORIES.poe2, ECHOES]);
     });
