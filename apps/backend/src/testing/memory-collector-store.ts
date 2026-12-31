@@ -1,4 +1,4 @@
-import type { Game } from '@poelens/shared';
+import { BUILT_IN_CATEGORIES, type Category, type Game } from '@poelens/shared';
 import type { CollectorStore, LatestRaw, NewRaw, RawFilter, RawRecord, RunSummary } from '../collector/store.js';
 import type { LeagueRecord, ParsedFacts, RequestKey } from '../collector/types.js';
 
@@ -10,6 +10,7 @@ interface StoredRaw extends NewRaw {
 
 export interface MemoryRun {
     id: number;
+    source: string;
     startedAt: Date;
     finishedAt: Date | null;
     summary: RunSummary | null;
@@ -18,6 +19,7 @@ export interface MemoryRun {
 /** An in-memory `CollectorStore`: lets the runtime's HTTP, archive and bookkeeping behaviour be tested without a database. */
 export class MemoryCollectorStore implements CollectorStore {
     leagues: LeagueRecord[] = [];
+    categories: Category[] = [...BUILT_IN_CATEGORIES.poe2];
     raws: StoredRaw[] = [];
     runs: MemoryRun[] = [];
     /** What `applyFacts` was given, in order. */
@@ -25,10 +27,10 @@ export class MemoryCollectorStore implements CollectorStore {
     /** Set to make `applyFacts` throw, to prove a response stays archived whatever the write does. */
     failApply: Error | null = null;
 
-    async startRun(_source: string, _game: Game, startedAt: Date): Promise<number> {
+    async startRun(source: string, _game: Game, startedAt: Date): Promise<number> {
         const id = this.runs.length + 1;
 
-        this.runs.push({ id, startedAt, finishedAt: null, summary: null });
+        this.runs.push({ id, source, startedAt, finishedAt: null, summary: null });
 
         return id;
     }
@@ -39,8 +41,8 @@ export class MemoryCollectorStore implements CollectorStore {
         if (run) Object.assign(run, { finishedAt, summary });
     }
 
-    async findLastRunStart(): Promise<Date | null> {
-        return this.runs.at(-1)?.startedAt ?? null;
+    async findLastRunStart(source: string): Promise<Date | null> {
+        return this.runs.filter((run) => run.source === source).at(-1)?.startedAt ?? null;
     }
 
     async abandonStaleRuns(): Promise<number> {
@@ -49,6 +51,18 @@ export class MemoryCollectorStore implements CollectorStore {
 
     async loadLeagues(): Promise<LeagueRecord[]> {
         return this.leagues;
+    }
+
+    async loadCategories(): Promise<Category[]> {
+        return this.categories;
+    }
+
+    async addCategories(_game: Game, categories: readonly Category[]): Promise<void> {
+        this.categories = [...this.categories, ...categories];
+    }
+
+    async hasAnyItem(_game: Game, names: readonly string[]): Promise<boolean> {
+        return this.applied.some(({ facts }) => facts.entries.some((entry) => names.includes(entry.item.name)));
     }
 
     async findLatestRaw(source: string, game: Game, key: RequestKey): Promise<LatestRaw | null> {

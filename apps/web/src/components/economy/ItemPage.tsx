@@ -1,4 +1,4 @@
-import { CATEGORIES, type ItemRef, type LeagueRef } from '@poelens/shared';
+import type { ItemRef, LeagueRef } from '@poelens/shared';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -7,10 +7,10 @@ import { useHistory, useLatest } from '@/lib/api/prices';
 import { useWatchlist } from '@/lib/api/watchlist';
 import type { WatchControls } from '@/lib/watchlist/controls';
 import { WatchButton } from '@/components/watchlist/WatchButton';
-import { toCategoryLabel } from '@/lib/economy/category-label';
+import { useCategories, useCategoryLabel } from '@/lib/economy/use-categories';
 import { type Range } from '@/lib/economy/search-params';
 import { useMediaQuery } from '@/lib/use-media-query';
-import { GAME, useEconomyContext } from '@/lib/economy/use-economy-context';
+import { useEconomyContext } from '@/lib/economy/use-economy-context';
 import { HeaderBreadcrumb } from '@/components/layout/HeaderBreadcrumb';
 import { HistoryCard } from './HistoryCard';
 import { ItemIcon } from './ItemIcon';
@@ -38,12 +38,13 @@ const NARROW_DESKTOP = '(min-width: 768px) and (max-width: 1279px)';
 
 function ItemBreadcrumb({ item, categoryLabel }: { item: ItemRef; categoryLabel: string }) {
     const isInline = useMediaQuery(NARROW_DESKTOP);
+    const [firstCategory] = useCategories();
     const trail = (
         <nav aria-label="Breadcrumb" className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-sm whitespace-nowrap">
             {/* The economy has no page of its own: its first category is where it starts. */}
             <Link
                 to="/economy/$category"
-                params={{ category: CATEGORIES[GAME][0]?.id ?? item.category }}
+                params={{ category: firstCategory?.id ?? item.category }}
                 className="hover:text-foreground rounded-sm underline-offset-4 hover:underline"
             >
                 Economy
@@ -68,7 +69,8 @@ function ItemBreadcrumb({ item, categoryLabel }: { item: ItemRef; categoryLabel:
 }
 
 function ItemHeading({ item, league, watch }: { item: ItemRef; league: LeagueRef | undefined; watch: WatchControls }) {
-    const categoryLabel = toCategoryLabel(GAME, item.category);
+    const toLabel = useCategoryLabel();
+    const categoryLabel = toLabel(item.category);
 
     return (
         <>

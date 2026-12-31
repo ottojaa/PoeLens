@@ -24,6 +24,7 @@ const PRICE_ROUTES = [
     '/prices/movers?game=poe2',
     '/prices/search?game=poe2&q=divine',
     '/prices/leagues?game=poe2',
+    '/prices/categories?game=poe2',
 ];
 
 describe('price routes without a session', () => {

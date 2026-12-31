@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { TRADE_STATIC_URL } from '../collector/discovery/trade-groups.js';
 import type { FetchResult, Fetcher } from '../collector/http.js';
 
 const FIXTURES = join(__dirname, '../collector/sources/poe-ninja/fixtures');
@@ -15,11 +16,31 @@ export interface Call {
     etag: string | null;
 }
 
+/** The answer poe.ninja gives for a category it does not have. */
+const NOTHING_LISTED = Buffer.from('{"core":{"items":[],"rates":{},"primary":""},"lines":[],"items":[]}');
+
+/** GGG's trade static data, made up: each group with the names of its items. */
+export function tradeStatic(groups: readonly { id: string; label?: string | null; items?: readonly string[] }[]): Buffer {
+    return Buffer.from(
+        JSON.stringify({
+            result: groups.map(({ id, label = null, items = [id + ' Item'] }) => ({
+                id,
+                label,
+                entries: [{ id: 'sep', text: '' }, ...items.map((text) => ({ id: text.toLowerCase().replace(/ /g, '-'), text }))],
+            })),
+        }),
+    );
+}
+
 /** A fake poe.ninja: serves the recorded fixtures, and answers 304 when asked with the ETag it handed out. */
 export class FakeNinja implements Fetcher {
     calls: Call[] = [];
     leagues = fixture('leagues.json');
     etagSuffix = 'v1';
+    /** What GGG's trade static data endpoint answers with, for category discovery. */
+    tradeStatic = tradeStatic([]);
+    /** Categories that answer as unknown ones do. */
+    unlisted = new Set<string>();
     /** Per-URL overrides: a status to answer with, or a body to serve. */
     overrides = new Map<string, { status: number } | { body: Buffer }>();
     failWith: Error | null = null;
@@ -44,7 +65,11 @@ export class FakeNinja implements Fetcher {
     private bodyFor(url: string): Buffer {
         if (url.endsWith('/leagues')) return this.leagues;
 
+        if (url === TRADE_STATIC_URL) return this.tradeStatic;
+
         const type = new URL(url).searchParams.get('type') ?? '';
+
+        if (this.unlisted.has(type)) return NOTHING_LISTED;
 
         return url.includes('/exchange/')
             ? toCategory(fixture('exchange-currency.json'), type, 'Currency')

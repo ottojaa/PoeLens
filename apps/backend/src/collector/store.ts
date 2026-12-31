@@ -1,5 +1,5 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
-import type { Game } from '@poelens/shared';
+import type { Category, Game } from '@poelens/shared';
 import type { CollectorRunStatus } from '../db/schema.js';
 import type { LeagueRecord, ParsedFacts, RequestKey } from './types.js';
 
@@ -63,6 +63,13 @@ export interface CollectorStore {
     abandonStaleRuns(finishedAt: Date): Promise<number>;
 
     loadLeagues(game: Game): Promise<LeagueRecord[]>;
+
+    /** The categories tracked for a game, in display order. */
+    loadCategories(game: Game): Promise<Category[]>;
+    /** Starts tracking discovered categories. */
+    addCategories(game: Game, categories: readonly Category[], firstSeen: Date): Promise<void>;
+    /** Whether any item with one of these names has been collected, in any category. */
+    hasAnyItem(game: Game, names: readonly string[]): Promise<boolean>;
 
     /** The newest archived response for this request, whose ETag and hash decide whether a new body is news. */
     findLatestRaw(source: string, game: Game, key: RequestKey): Promise<LatestRaw | null>;

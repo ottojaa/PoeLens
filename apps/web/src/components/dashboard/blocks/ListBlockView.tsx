@@ -1,7 +1,7 @@
 import type { ListBlock, ListBlockData, PriceRow } from '@poelens/shared';
 import { Change } from '@/components/economy/Change';
 import { Badge } from '@/components/ui/badge';
-import { GAME } from '@/lib/economy/use-economy-context';
+import { useCategories } from '@/lib/economy/use-categories';
 import { formatLiquidityWithUnit } from '@/lib/format';
 import { MOVER_CHANGE_KEY, MOVER_WINDOW_LABEL, toListChips, toListTitle } from './block-format';
 import { BlockMessage, BlockTitle } from './DataRow';
@@ -39,7 +39,8 @@ function SideBySide({ data, block }: { data: ListBlockData; block: ListBlock }) 
 
 /** A category or group ranked by value or by how far prices moved, with its filters as chips and how many passed them. */
 export function ListBlockView({ block, data }: { block: ListBlock; data: ListBlockData | null | undefined }) {
-    const title = toListTitle(GAME, block);
+    const categories = useCategories();
+    const title = toListTitle(categories, block);
     const chips = toListChips(block);
 
     if (data === null) return <BlockMessage>{title}: no prices in this league</BlockMessage>;

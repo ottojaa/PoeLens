@@ -1,8 +1,9 @@
+import { BUILT_IN_CATEGORIES } from '@poelens/shared';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ParseError } from '../../types.js';
-import { MIN_LISTINGS, parseExchange, parseLeagues, parseStash } from './parse.js';
+import { hasNoLines, MIN_LISTINGS, parseExchange, parseLeagues, parseStash } from './parse.js';
 import { createPoeNinjaPoe2Adapter } from './poe2.js';
 
 function fixture(name: string): string {
@@ -160,6 +161,15 @@ describe('parseStash', () => {
     });
 });
 
+describe('hasNoLines', () => {
+    it('is true for the answer to an unknown category, whose other fields the parser would reject', () => {
+        expect(hasNoLines('{"core":{"items":[],"rates":{},"primary":null},"lines":[],"items":[]}')).toBe(true);
+        expect(hasNoLines(fixture('exchange-currency.json'))).toBe(false);
+        expect(() => hasNoLines('<html></html>')).toThrow(ParseError);
+        expect(() => hasNoLines('{"rows":[]}')).toThrow(ParseError);
+    });
+});
+
 describe('the poe.ninja PoE 2 adapter', () => {
     const adapter = createPoeNinjaPoe2Adapter();
     const known = parseLeagues(fixture('leagues.json')).leagues;
@@ -171,7 +181,7 @@ describe('the poe.ninja PoE 2 adapter', () => {
     });
 
     it('plans 24 requests for each of the current league and its hardcore version, and only economy endpoints', () => {
-        const plan = adapter.plan(known);
+        const plan = adapter.plan(known, BUILT_IN_CATEGORIES.poe2);
         const leagues = new Set(plan.map((spec) => spec.league));
 
         expect(plan).toHaveLength(48);
@@ -185,12 +195,14 @@ describe('the poe.ninja PoE 2 adapter', () => {
     it('plans only the leagues named by the env list, when there is one', () => {
         const custom = createPoeNinjaPoe2Adapter({ leagues: ['Standard'] });
 
-        expect(new Set(custom.plan(known).map((spec) => spec.league))).toEqual(new Set(['Standard']));
+        expect(new Set(custom.plan(known, BUILT_IN_CATEGORIES.poe2).map((spec) => spec.league))).toEqual(new Set(['Standard']));
     });
 
     it('follows a new first league without a code change', () => {
         const next = parseLeagues(fixture('leagues-new-first-league.json')).leagues;
 
-        expect(new Set(adapter.plan(next).map((spec) => spec.league))).toEqual(new Set(['Rise of the Abyssal', 'HC Rise of the Abyssal']));
+        expect(new Set(adapter.plan(next, BUILT_IN_CATEGORIES.poe2).map((spec) => spec.league))).toEqual(
+            new Set(['Rise of the Abyssal', 'HC Rise of the Abyssal']),
+        );
     });
 });

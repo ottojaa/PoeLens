@@ -38,7 +38,7 @@ async function main(): Promise<void> {
         return;
     }
 
-    const collector = createCollector({ db, contact: env.COLLECTOR_CONTACT, leagues: env.COLLECTOR_LEAGUES });
+    const collector = createCollector({ db, contact: env.COLLECTOR_CONTACT, leagues: env.COLLECTOR_LEAGUES, log: console });
     const pool = new Pool({ connectionString: env.DATABASE_URL, max: 1 });
 
     // An idle-client error would otherwise crash the process.

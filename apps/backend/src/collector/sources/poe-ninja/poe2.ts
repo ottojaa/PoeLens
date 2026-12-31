@@ -43,10 +43,10 @@ export function createPoeNinjaPoe2Adapter(options: PoeNinjaPoe2Options = {}): So
 
         discover: () => ({ kind: 'leagues', league: '', category: '', url: `${BASE_URL}/leagues` }),
 
-        plan: (known) =>
+        plan: (known, categories) =>
             pickLeagues(known).flatMap((league) => [
-                ...categoriesOnEndpoint('poe2', 'exchange').map((category) => exchangeRequest(league, category.id)),
-                ...categoriesOnEndpoint('poe2', 'stash').map((category) => stashRequest(league, category.id)),
+                ...categoriesOnEndpoint(categories, 'exchange').map((category) => exchangeRequest(league, category.id)),
+                ...categoriesOnEndpoint(categories, 'stash').map((category) => stashRequest(league, category.id)),
             ]),
 
         parse(key: RequestKey, body: string): ParsedFacts {

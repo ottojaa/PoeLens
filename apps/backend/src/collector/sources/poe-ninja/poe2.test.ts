@@ -1,3 +1,4 @@
+import { BUILT_IN_CATEGORIES } from '@poelens/shared';
 import { describe, expect, it } from 'vitest';
 import type { LeagueRecord } from '../../types.js';
 import { createPoeNinjaPoe2Adapter } from './poe2.js';
@@ -40,7 +41,7 @@ const LEAGUE: LeagueRecord = { name: 'Forbidden Rites', hardcore: false, current
 describe('poe.ninja PoE 2 request plan', () => {
     it('requests every exchange category, then every stash category, with unchanged URLs', () => {
         const adapter = createPoeNinjaPoe2Adapter();
-        const urls = adapter.plan([LEAGUE]).map((request) => request.url);
+        const urls = adapter.plan([LEAGUE], BUILT_IN_CATEGORIES.poe2).map((request) => request.url);
 
         const expected = [
             ...EXCHANGE_TYPES.map((type) => `${BASE}/exchange/current/overview?league=Forbidden+Rites&type=${type}`),
@@ -52,7 +53,7 @@ describe('poe.ninja PoE 2 request plan', () => {
 
     it('labels each request with its kind and category', () => {
         const adapter = createPoeNinjaPoe2Adapter();
-        const requests = adapter.plan([LEAGUE]).map((request) => [request.kind, request.category]);
+        const requests = adapter.plan([LEAGUE], BUILT_IN_CATEGORIES.poe2).map((request) => [request.kind, request.category]);
 
         expect(requests).toEqual([...EXCHANGE_TYPES.map((type) => ['exchange', type]), ...STASH_TYPES.map((type) => ['stash', type])]);
     });

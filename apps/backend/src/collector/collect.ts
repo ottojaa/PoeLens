@@ -5,12 +5,17 @@ import { createCollector } from './index.js';
 import { withCollectorLock } from './lock.js';
 
 /**
- * Runs one collection cycle now, under the same lock as the scheduler, and prints its summary.
+ * Runs one collection cycle now, under the same lock as the scheduler, and prints its summary (messages go to stderr).
  * Dev: `nx run @poelens/backend:collect`. Production: `node dist/apps/backend/src/collector/collect.js`.
  * It ignores COLLECTOR_ENABLED: the switch only controls whether the server polls on its own.
  */
 async function main(): Promise<void> {
-    const collector = createCollector({ db, contact: env.COLLECTOR_CONTACT, leagues: env.COLLECTOR_LEAGUES });
+    const collector = createCollector({
+        db,
+        contact: env.COLLECTOR_CONTACT,
+        leagues: env.COLLECTOR_LEAGUES,
+        log: { info: console.error, warn: console.error },
+    });
     const pool = new Pool({ connectionString: env.DATABASE_URL, max: 1 });
 
     // An idle-client error would otherwise crash the process.

@@ -56,7 +56,7 @@ describe.skipIf(SKIP_DB_TESTS)('Describe a panel, with a stand-in for Claude Cod
         const adapter = createPoeNinjaPoe2Adapter({ leagues: ['Forbidden Rites'] });
 
         await runCycle({
-            adapter: { ...adapter, plan: (known) => adapter.plan(known).filter((request) => request.category === 'Currency') },
+            adapter: { ...adapter, plan: (known, categories) => adapter.plan(known, categories).filter((request) => request.category === 'Currency') },
             store: createPgCollectorStore(test.db),
             fetcher: new FakeNinja(),
             now: () => new Date(),

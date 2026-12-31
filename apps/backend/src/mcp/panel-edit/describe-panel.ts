@@ -1,6 +1,7 @@
-import { toScopeLabel, type Block, type Game, type Panel } from '@poelens/shared';
+import { toScopeLabel, type Block, type Category, type Game, type Panel } from '@poelens/shared';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../db/schema.js';
+import { loadCategories } from '../../services/categories/index.js';
 
 /** The names of the items blocks point at, by id. */
 async function loadItemNames(db: Kysely<Database>, blocks: readonly Block[]): Promise<Map<number, string>> {
@@ -13,7 +14,7 @@ async function loadItemNames(db: Kysely<Database>, blocks: readonly Block[]): Pr
     return new Map(rows.map((row) => [row.id, row.name]));
 }
 
-function describeBlock(block: Block, game: Game, names: Map<number, string>): string {
+function describeBlock(block: Block, categories: readonly Category[], names: Map<number, string>): string {
     const label = block.type === 'price' || block.type === 'list' ? (block.name ? ` named "${block.name}"` : '') : '';
 
     switch (block.type) {
@@ -28,7 +29,7 @@ function describeBlock(block: Block, game: Game, names: Map<number, string>): st
         case 'list': {
             const rank = block.rank === 'price' ? 'by price' : `${block.rank.replace(/_/g, ' ')} over ${block.window}`;
 
-            return `List${label}: ${toScopeLabel(game, block.scope)}, ${rank}, top ${block.limit}`;
+            return `List${label}: ${toScopeLabel(categories, block.scope)}, ${rank}, top ${block.limit}`;
         }
 
         case 'text':
@@ -42,9 +43,9 @@ function describeBlock(block: Block, game: Game, names: Map<number, string>): st
 export async function describePanelBlocks(db: Kysely<Database>, game: Game, panel: Pick<Panel, 'blocks'>): Promise<string[]> {
     if (!panel.blocks.length) return ['(no blocks yet)'];
 
-    const names = await loadItemNames(db, panel.blocks);
+    const [names, categories] = await Promise.all([loadItemNames(db, panel.blocks), loadCategories(db, game)]);
 
-    return panel.blocks.map((block, index) => `${index}. [block ${block.id}] ${describeBlock(block, game, names)}`);
+    return panel.blocks.map((block, index) => `${index}. [block ${block.id}] ${describeBlock(block, categories, names)}`);
 }
 
 /** "2 Price blocks", "a Text block and a Heading": what a list of blocks is, for a step or an answer. */

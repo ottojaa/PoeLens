@@ -1,18 +1,8 @@
-import { CATEGORIES, SCOPE_GROUPS, type Scope } from '@poelens/shared';
 import { ChevronDown } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuCheckboxItem,
-    DropdownMenuContent,
-    DropdownMenuRadioGroup,
-    DropdownMenuRadioItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Segmented } from '@/components/ui/segmented';
-import { GAME } from '@/lib/economy/use-economy-context';
 
 /** A labelled setting: the label names it and `hint` says what it does. */
 export function Field({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: ReactNode }) {
@@ -107,57 +97,5 @@ export function NumberField({
             onChange={(event) => edit(event.target.value)}
             onBlur={() => setText(undefined)}
         />
-    );
-}
-
-const GROUP_CHOICES = [
-    ...SCOPE_GROUPS.map((group) => ({ value: group, label: group === 'all' ? 'All' : group === 'economy' ? 'Economy' : 'Uniques' })),
-    { value: 'pick', label: 'Pick…' },
-] as const;
-
-/** Which categories a block looks over: a group, or a list picked by hand. A list always keeps at least one category. */
-export function ScopeField({ scope, onChange }: { scope: Scope; onChange: (scope: Scope) => void }) {
-    const picked = 'categories' in scope ? scope.categories : [];
-
-    const toggle = (id: string, on: boolean) => {
-        const next = on ? [...picked, id] : picked.filter((candidate) => candidate !== id);
-
-        if (next.length > 0) onChange({ categories: next });
-    };
-
-    return (
-        <div className="flex flex-col gap-1.5">
-            <Segmented
-                label="Look in"
-                value={'group' in scope ? scope.group : 'pick'}
-                options={GROUP_CHOICES}
-                onChange={(next) => onChange(next === 'pick' ? { categories: [CATEGORIES[GAME][0]?.id ?? 'Currency'] } : { group: next })}
-                className="[&_button]:px-1.5 [&_button]:text-xs"
-            />
-            {'categories' in scope && (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button type="button" variant="outline" className="justify-between font-normal">
-                            <span className="truncate">
-                                {picked.length} of {CATEGORIES[GAME].length} categories
-                            </span>
-                            <ChevronDown aria-hidden="true" className="text-muted-foreground" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
-                        {CATEGORIES[GAME].map((category) => (
-                            <DropdownMenuCheckboxItem
-                                key={category.id}
-                                checked={picked.includes(category.id)}
-                                onSelect={(event) => event.preventDefault()}
-                                onCheckedChange={(on) => toggle(category.id, on)}
-                            >
-                                {category.label}
-                            </DropdownMenuCheckboxItem>
-                        ))}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            )}
-        </div>
     );
 }

@@ -3,16 +3,18 @@ import { FileMigrationProvider, Kysely, Migrator, PostgresDialect, type Migratio
 import * as path from 'path';
 import { Pool } from 'pg';
 import { env } from '../config/env.js';
+import { syncBuiltInCategories } from '../services/categories/index.js';
+import type { Database } from './schema.js';
 
 /**
  * Runs the migrations in ./migrations: `migrate` goes to the latest, `migrate down` rolls back one.
  * Dev: `nx run @poelens/backend:migrate`. Production: the build emits this file as its own entry (see apps/backend/project.json),
  * so the container runs `node dist/apps/backend/src/db/migrate.js` before the server starts. It uses its own pool:
  * unlike the API's, a
- * migration may legitimately run for longer than a few seconds.
+ * migration may legitimately run for longer than a few seconds. `migrate` then writes this release's built-in categories.
  */
 async function main(): Promise<void> {
-    const db = new Kysely<unknown>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: env.DATABASE_URL }) }) });
+    const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: env.DATABASE_URL }) }) });
     const migrator = new Migrator({
         db,
         provider: new FileMigrationProvider({ fs, path, migrationFolder: path.join(__dirname, 'migrations') }),
@@ -20,6 +22,8 @@ async function main(): Promise<void> {
 
     const isDown = process.argv[2] === 'down';
     const resultSet = isDown ? await migrator.migrateDown() : await migrator.migrateToLatest();
+
+    if (!isDown && !resultSet.error) await syncBuiltInCategories(db);
 
     await db.destroy();
     report(resultSet, isDown);

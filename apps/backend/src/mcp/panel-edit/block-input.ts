@@ -1,6 +1,5 @@
 import {
     BlockSchema,
-    CATEGORIES,
     HISTORY_RANGES,
     LIST_RANKS,
     MAX_BLOCK_NAME,
@@ -13,6 +12,7 @@ import {
     SCOPE_GROUPS,
     UnitSchema,
     type Block,
+    type Category,
     type Game,
     type Scope,
 } from '@poelens/shared';
@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 import type { Database } from '../../db/schema.js';
+import { loadCategories } from '../../services/categories/index.js';
 import { ToolError } from '../errors.js';
 import { formatUnresolved } from '../format.js';
 import { resolveItem } from '../resolve-item.js';
@@ -105,17 +106,15 @@ async function toItemId(lookup: Lookup, text: string): Promise<number> {
 }
 
 /** "all", "economy", "uniques", or one category id in any case. */
-export function toScope(game: Game, category: string): Scope {
+function toScope(categories: readonly Category[], category: string): Scope {
     const group = SCOPE_GROUPS.find((candidate) => candidate === category.toLowerCase());
 
     if (group) return { group };
 
-    const match = CATEGORIES[game].find((entry) => entry.id.toLowerCase() === category.toLowerCase());
+    const match = categories.find((entry) => entry.id.toLowerCase() === category.toLowerCase());
 
     if (!match)
-        throw new ToolError(
-            `Unknown category "${category}". Use ${SCOPE_GROUPS.join(', ')} or one of: ${CATEGORIES[game].map((entry) => entry.id).join(', ')}.`,
-        );
+        throw new ToolError(`Unknown category "${category}". Use ${SCOPE_GROUPS.join(', ')} or one of: ${categories.map((entry) => entry.id).join(', ')}.`);
 
     return { categories: [match.id] };
 }
@@ -129,7 +128,7 @@ async function toBlockFields(lookup: Lookup, fields: BlockChanges): Promise<Reco
 
     if (quote !== undefined) resolved['quote'] = quote === null ? null : await toItemId(lookup, quote);
 
-    if (category !== undefined) resolved['scope'] = toScope(lookup.game, category);
+    if (category !== undefined) resolved['scope'] = toScope(await loadCategories(lookup.db, lookup.game), category);
 
     return resolved;
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CategorySchema } from '../../domain/categories.js';
 import { GameSchema } from '../../domain/game.js';
 import { PricesSchema, UnitChoiceSchema, UnitSchema } from '../../domain/units.js';
 
@@ -137,6 +138,8 @@ export const SearchQuerySchema = z.object({
 
 export const LeaguesQuerySchema = z.object({ game: GameSchema });
 
+export const CategoriesQuerySchema = z.object({ game: GameSchema });
+
 // Responses
 
 export const TableRowSchema = PriceRowSchema.extend({
@@ -208,6 +211,12 @@ export const LeaguesResponseSchema = z.object({
     leagues: z.array(LeagueSchema),
 });
 
+export const CategoriesResponseSchema = z.object({
+    game: GameSchema,
+    /** In display order: the built-in ones first, then those discovered since, oldest first. */
+    categories: z.array(CategorySchema),
+});
+
 export type Liquidity = z.infer<typeof LiquiditySchema>;
 export type LeagueRef = z.infer<typeof LeagueRefSchema>;
 export type League = z.infer<typeof LeagueSchema>;
@@ -229,3 +238,4 @@ export type HistoryResponse = z.infer<typeof HistoryResponseSchema>;
 export type MoversResponse = z.infer<typeof MoversResponseSchema>;
 export type SearchResponse = z.infer<typeof SearchResponseSchema>;
 export type LeaguesResponse = z.infer<typeof LeaguesResponseSchema>;
+export type CategoriesResponse = z.infer<typeof CategoriesResponseSchema>;

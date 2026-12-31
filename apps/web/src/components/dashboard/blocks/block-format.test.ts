@@ -1,4 +1,4 @@
-import type { ListBlock } from '@poelens/shared';
+import { BUILT_IN_CATEGORIES, type ListBlock } from '@poelens/shared';
 import { describe, expect, it } from 'vitest';
 import { toChartTitle, toListChips, toListTitle, toPairName } from './block-format';
 
@@ -13,17 +13,19 @@ const list: Omit<ListBlock, 'id' | 'type' | 'v' | 'limit'> = {
     minChangePct: 0,
 };
 
+const categories = BUILT_IN_CATEGORIES.poe2;
+
 describe('toListTitle', () => {
     it('names the scope and the ranking, with the window for a rise or fall', () => {
-        expect(toListTitle('poe2', list)).toBe('Ritual · by price');
-        expect(toListTitle('poe2', { ...list, rank: 'risers' })).toBe('Ritual · risers · 24 h');
-        expect(toListTitle('poe2', { ...list, scope: { group: 'uniques' }, rank: 'risers_and_fallers', window: '7d' })).toBe(
+        expect(toListTitle(categories, list)).toBe('Ritual · by price');
+        expect(toListTitle(categories, { ...list, rank: 'risers' })).toBe('Ritual · risers · 24 h');
+        expect(toListTitle(categories, { ...list, scope: { group: 'uniques' }, rank: 'risers_and_fallers', window: '7d' })).toBe(
             'All uniques · risers and fallers · 7 days',
         );
     });
 
     it('is the block name when it has one', () => {
-        expect(toListTitle('poe2', { ...list, name: 'Omens' })).toBe('Omens');
+        expect(toListTitle(categories, { ...list, name: 'Omens' })).toBe('Omens');
     });
 });
 

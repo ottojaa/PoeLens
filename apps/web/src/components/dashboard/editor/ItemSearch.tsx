@@ -7,8 +7,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { SEARCH_MIN_LENGTH, useCurrencyRows, useLatest, usePriceSearch } from '@/lib/api/prices';
 import { toMatchParts } from '@/lib/dashboard/search-match';
-import { toCategoryLabel } from '@/lib/economy/category-label';
-import { GAME, useEconomyContext } from '@/lib/economy/use-economy-context';
+import { useCategoryLabel } from '@/lib/economy/use-categories';
+import { useEconomyContext } from '@/lib/economy/use-economy-context';
 import { formatPrice } from '@/lib/format';
 import { useDebouncedValue } from '@/lib/use-debounced';
 import { cn } from '@/lib/utils';
@@ -86,6 +86,7 @@ export interface ItemSearchProps {
 
 /** The item search of a Price block: tick as many items as wanted and add them in one go, or pick the one to price in. */
 export function ItemSearch({ title, mode, exclude, unit, footnote, none, current, limit = Infinity, onAdd, onPick, onClose }: ItemSearchProps) {
+    const toLabel = useCategoryLabel();
     const [text, setText] = useState('');
     const [ticked, setTicked] = useState<ItemRef[]>([]);
     const [highlight, setHighlight] = useState(none ? -1 : 0);
@@ -211,7 +212,7 @@ export function ItemSearch({ title, mode, exclude, unit, footnote, none, current
                                     <MatchedName name={item.name} query={searching ? query : ''} />
                                 </span>
                                 <span className="text-muted-foreground truncate text-xs">
-                                    {item.baseType ?? toCategoryLabel(GAME, item.category)}
+                                    {item.baseType ?? toLabel(item.category)}
                                     {isCurrent && ' · current'}
                                 </span>
                             </span>

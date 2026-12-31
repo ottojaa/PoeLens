@@ -1,14 +1,15 @@
-import { CATEGORIES, type Category, type Prices, type TableRow } from '@poelens/shared';
+import type { Category, Prices, TableRow } from '@poelens/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, type ReactNode } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api/client';
-import { useCurrencyRows, useTable } from '@/lib/api/prices';
+import { useCategoriesQuery, useCurrencyRows, useTable } from '@/lib/api/prices';
 import { useWatchlist } from '@/lib/api/watchlist';
 import { DEFAULT_SORT, toLiquidityLabel } from '@/lib/economy/columns';
 import { toColumnsParam, type EconomyView } from '@/lib/economy/search-params';
 import { filterRows, sortRows } from '@/lib/economy/sort';
+import { useCategories } from '@/lib/economy/use-categories';
 import { GAME, useEconomyContext } from '@/lib/economy/use-economy-context';
 import { formatRates, toRates } from '@/lib/economy/rates';
 import { formatAgo } from '@/lib/format';
@@ -104,13 +105,21 @@ function TableError({ error, league, onRetry }: { error: unknown; league: string
     return <ErrorState title="This league does not exist" message={`There is no league called ${league}. Pick one from the league menu.`} />;
 }
 
-/** One category, or a not-found state for a link to a category the game does not have. */
+/**
+ * One category, or a not-found state for a link to a category the game does not have. A category missing from the
+ * built-in list may be one discovered since, so only the server's own list can say it does not exist.
+ */
 export function EconomyPage({ categoryId, view }: { categoryId: string; view: EconomyView }) {
-    const category = CATEGORIES[GAME].find((candidate) => candidate.id === categoryId);
+    const query = useCategoriesQuery(GAME);
+    const category = useCategories().find((candidate) => candidate.id === categoryId);
 
-    if (!category) return <ErrorState title="This category does not exist" message="Pick one from the menu." />;
+    if (category) return <CategoryView category={category} view={view} />;
 
-    return <CategoryView category={category} view={view} />;
+    if (query.isPending) return <TableSkeleton />;
+
+    if (query.isError) return <ErrorState title="Could not load this category" onRetry={() => void query.refetch()} />;
+
+    return <ErrorState title="This category does not exist" message="Pick one from the menu." />;
 }
 
 /** The heading, the filters, and the sortable table with its loading, empty and error states. */

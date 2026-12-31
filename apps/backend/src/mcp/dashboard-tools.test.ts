@@ -7,6 +7,7 @@ import { runCycle } from '../collector/runtime.js';
 import { createPoeNinjaPoe2Adapter } from '../collector/sources/poe-ninja/poe2.js';
 import { createPgCollectorStore } from '../collector/store-pg.js';
 import { createApiToken } from '../services/api-tokens/index.js';
+import { addCategories } from '../services/categories/index.js';
 import { bearer, seedUser, signIn } from '../testing/auth-helpers.js';
 import { buildTestApp } from '../testing/build-app.js';
 import { FakeNinja } from '../testing/fake-ninja.js';
@@ -29,7 +30,7 @@ describe.skipIf(SKIP_DB_TESTS)('the MCP dashboard tools, through the SDK client 
         const adapter = createPoeNinjaPoe2Adapter({ leagues: ['Forbidden Rites'] });
 
         await runCycle({
-            adapter: { ...adapter, plan: (known) => adapter.plan(known).filter((request) => request.category === 'Currency') },
+            adapter: { ...adapter, plan: (known, categories) => adapter.plan(known, categories).filter((request) => request.category === 'Currency') },
             store: createPgCollectorStore(test.db),
             fetcher: new FakeNinja(),
             now: () => new Date(),
@@ -150,6 +151,19 @@ describe.skipIf(SKIP_DB_TESTS)('the MCP dashboard tools, through the SDK client 
         const read = await ask('get_panel', { dashboard: dashboard.id, panel: panelId });
 
         expect(read.text).toContain('List: Currency, risers over 24h, top 3');
+    });
+
+    it('lists a category discovered at run time by its label, and names it among the known ones', async () => {
+        await addCategories(test.db, 'poe2', [{ id: 'Echoes', label: 'Echoes & Omens', endpoint: 'exchange', group: 'economy' }], new Date());
+
+        const add = async (category: string) => {
+            const { id, revision, panels } = await current();
+
+            return ask('add_blocks', { dashboard: id, revision, panel: panels[0]?.id, blocks: [{ type: 'list', category }] });
+        };
+
+        expect((await add('echoes')).text).toContain('List: Echoes & Omens, by price');
+        expect((await add('Bogus')).text).toMatch(/^Unknown category "Bogus"\. .* or one of: Currency, .*, Echoes\./);
     });
 
     it('refuses a change on a stale revision and changes nothing', async () => {

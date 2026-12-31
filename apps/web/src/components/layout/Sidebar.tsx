@@ -1,4 +1,3 @@
-import { CATEGORIES } from '@poelens/shared';
 import { Link, useParams, useRouterState } from '@tanstack/react-router';
 import { LayoutDashboard } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
@@ -6,7 +5,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { LeagueSwitcher } from './LeagueSwitcher';
 import { CategoryNav, NAV_ITEM_CLASS, NavHeading } from './CategoryNav';
 import { useWatchlist } from '@/lib/api/watchlist';
-import { GAME, useEconomyContext } from '@/lib/economy/use-economy-context';
+import { useCategories } from '@/lib/economy/use-categories';
+import { useEconomyContext } from '@/lib/economy/use-economy-context';
 import { cn } from '@/lib/utils';
 
 /** The way to the home page, where the user's dashboards are: the first thing in the menu. */
@@ -66,11 +66,12 @@ function TokensLink({ onNavigate }: { onNavigate?: () => void }) {
 /** The category list plus the personal sections. */
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     const { category } = useParams({ strict: false });
+    const categories = useCategories();
 
     return (
         <nav aria-label="Sections" className="flex flex-col gap-0.5">
             <DashboardLink onNavigate={onNavigate} />
-            <CategoryNav categories={CATEGORIES[GAME]} value={category ?? null} onNavigate={onNavigate} />
+            <CategoryNav categories={categories} value={category ?? null} onNavigate={onNavigate} />
             <NavHeading>Yours</NavHeading>
             <WatchlistLink onNavigate={onNavigate} />
             <TokensLink onNavigate={onNavigate} />

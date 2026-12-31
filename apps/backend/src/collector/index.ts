@@ -1,6 +1,7 @@
 import type { Kysely } from 'kysely';
 import type { Database } from '../db/schema.js';
 import { API_VERSION } from '../config/version.js';
+import { discoverCategories, type DiscoveryLog } from './discovery/discover-categories.js';
 import { createFetcher, type Fetcher } from './http.js';
 import { runCycle } from './runtime.js';
 import { createPoeNinjaPoe2Adapter } from './sources/poe-ninja/poe2.js';
@@ -25,6 +26,7 @@ export interface CollectorOptions {
     db: Kysely<Database>;
     contact: string;
     leagues: string[];
+    log: DiscoveryLog;
 }
 
 export function createCollector(options: CollectorOptions): Collector {
@@ -32,5 +34,17 @@ export function createCollector(options: CollectorOptions): Collector {
     const store = createPgCollectorStore(options.db);
     const fetcher = createFetcher({ userAgent: toUserAgent(options.contact) });
 
-    return { adapter, store, fetcher, runCycle: (signal) => runCycle({ adapter, store, fetcher, signal }) };
+    return {
+        adapter,
+        store,
+        fetcher,
+        runCycle: (signal) =>
+            runCycle({
+                adapter,
+                store,
+                fetcher,
+                signal,
+                discoverCategories: (known) => discoverCategories({ adapter, store, fetcher, log: options.log, signal }, known),
+            }),
+    };
 }

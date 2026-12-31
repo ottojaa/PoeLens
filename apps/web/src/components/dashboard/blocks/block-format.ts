@@ -1,6 +1,6 @@
 import {
     toScopeLabel,
-    type Game,
+    type Category,
     type HistoryRange,
     type ItemRef,
     type ListBlock,
@@ -38,10 +38,10 @@ function capitalize(text: string): string {
 }
 
 /** The line above a List: "Ritual · by price" or "All uniques · risers · 24 h". The block's own name replaces it. */
-export function toListTitle(game: Game, block: Pick<ListBlock, 'name' | 'scope' | 'rank' | 'window'>): string {
+export function toListTitle(categories: readonly Category[], block: Pick<ListBlock, 'name' | 'scope' | 'rank' | 'window'>): string {
     if (block.name) return block.name;
 
-    const scope = capitalize(toScopeLabel(game, block.scope));
+    const scope = capitalize(toScopeLabel(categories, block.scope));
 
     return block.rank === 'price' ? scope + ' · ' + RANK_LABEL.price : scope + ' · ' + RANK_LABEL[block.rank] + ' · ' + MOVER_WINDOW_LABEL[block.window];
 }

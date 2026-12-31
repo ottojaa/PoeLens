@@ -13,6 +13,9 @@ const CoreSchema = z.object({
     rates: z.record(z.string(), z.number()),
 });
 
+/** The one part every overview has, whatever else it answers with. */
+export const OverviewLinesSchema = z.object({ lines: z.array(z.unknown()) });
+
 export const ExchangeBodySchema = z.object({
     core: CoreSchema,
     lines: z.array(

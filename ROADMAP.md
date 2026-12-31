@@ -5,7 +5,7 @@
 Done:
 
 - Invite-only accounts: sign-up and login for the owner and friends, with email and password.
-- A collector that stores poe.ninja Path of Exile 2 prices about every hour, for every category. poe.ninja has no history endpoint, so an hour that is not collected is lost for good.
+- A collector that stores poe.ninja Path of Exile 2 prices about every hour, for every category, including those poe.ninja adds later. poe.ninja has no history endpoint, so an hour that is not collected is lost for good.
 - A configurable economy view with global search.
 - Per-item history charts, so every currency and item shows its trend over time.
 - A watchlist for specific items.
