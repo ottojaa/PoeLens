@@ -7,8 +7,23 @@ describe('toPatchVersion', () => {
         expect(toPatchVersion('4.1.2')).toBe('4.1.2');
     });
 
-    it('refuses anything else', () => {
-        expect(() => toPatchVersion('<html>Maintenance</html>')).toThrow('Unexpected patch version answer: <html>Maintenance</html>');
+    it('takes the whole version however many parts it has, never the tail of a longer one', () => {
+        expect(toPatchVersion('https://patch-poe2.poecdn.com/1.0.1.2.3/')).toBe('1.0.1.2.3');
+        expect(toPatchVersion('1.0.1.2.3\n')).toBe('1.0.1.2.3');
+        expect(toPatchVersion('10.20.30.40.50.60')).toBe('10.20.30.40.50.60');
+    });
+
+    it.each([
+        '<html>Maintenance</html>',
+        '',
+        '1.0',
+        'v1.0.0.2',
+        '1.0.0.2-beta',
+        'https://patch-poe2.poecdn.com/x1.0.0.2/',
+        'https://1.0.0.2/',
+        'Error 1.0.0.2',
+    ])('refuses anything else: %j', (body) => {
+        expect(() => toPatchVersion(body)).toThrow('Unexpected patch version answer: ' + body);
     });
 });
 

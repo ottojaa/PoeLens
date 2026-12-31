@@ -51,7 +51,7 @@ export function startPriceBackfill({ db, log }: { db: Kysely<Database>; log: Log
             // Stopping mid-request is how a shutdown ends a pass; the next process carries on from there.
             if (!abort.signal.aborted) log.error({ err: error }, 'Price backfill failed');
         },
-        intervalMs: INTERVAL_MS,
+        toNextDelayMs: () => INTERVAL_MS,
         firstDelayMs: FIRST_DELAY_MS,
     });
 
