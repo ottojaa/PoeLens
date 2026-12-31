@@ -1,4 +1,5 @@
 import {
+    CategoriesResponseSchema,
     HistoryResponseSchema,
     LatestResponseSchema,
     LeaguesResponseSchema,
@@ -15,6 +16,8 @@ import { fetchApi } from './client';
 /** Prices change about hourly (PoE 2), so the open page checks for new ones every five minutes, and when the window regains focus. */
 export const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const LEAGUES_STALE_MS = 60 * 60 * 1000;
+/** The collector looks for new categories once a day. */
+const CATEGORIES_STALE_MS = 60 * 60 * 1000;
 
 function toQuery(params: Record<string, string | number | boolean | undefined>): string {
     const query = new URLSearchParams();
@@ -36,6 +39,15 @@ export function useLeagues(game: Game) {
         queryKey: ['leagues', game],
         queryFn: () => fetchApi('/prices/leagues' + toQuery({ game }), LeaguesResponseSchema),
         staleTime: LEAGUES_STALE_MS,
+    });
+}
+
+/** The categories the server tracks. Components read them through `useCategories`, which falls back to the built-in list. */
+export function useCategoriesQuery(game: Game) {
+    return useQuery({
+        queryKey: ['categories', game],
+        queryFn: () => fetchApi('/prices/categories' + toQuery({ game }), CategoriesResponseSchema),
+        staleTime: CATEGORIES_STALE_MS,
     });
 }
 

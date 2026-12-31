@@ -1,18 +1,23 @@
+import { z } from 'zod';
 import type { Game } from './game.js';
 
 /** Which poe.ninja endpoint serves a category: the currency exchange, or the stash item overview. */
-export type CategoryEndpoint = 'exchange' | 'stash';
+export const CategoryEndpointSchema = z.enum(['exchange', 'stash']);
 
 /** How the clients group categories in navigation. It carries no data meaning. */
-export type CategoryGroup = 'economy' | 'uniques';
+export const CategoryGroupSchema = z.enum(['economy', 'uniques']);
 
-export interface Category {
+export const CategorySchema = z.object({
     /** poe.ninja's `type` query value; also the stable key clients use for the category. */
-    id: string;
-    label: string;
-    endpoint: CategoryEndpoint;
-    group: CategoryGroup;
-}
+    id: z.string(),
+    label: z.string(),
+    endpoint: CategoryEndpointSchema,
+    group: CategoryGroupSchema,
+});
+
+export type CategoryEndpoint = z.infer<typeof CategoryEndpointSchema>;
+export type CategoryGroup = z.infer<typeof CategoryGroupSchema>;
+export type Category = z.infer<typeof CategorySchema>;
 
 export const CATEGORY_GROUP_LABELS: Record<CategoryGroup, string> = {
     economy: 'Economy',
@@ -20,10 +25,12 @@ export const CATEGORY_GROUP_LABELS: Record<CategoryGroup, string> = {
 };
 
 /**
- * Every price category per game, in the order the collector requests them: the exchange endpoint's first, then the
- * stash endpoint's. Only PoE 2 is filled in; PoE 1 arrives with its own collector.
+ * The categories every install starts with, in the order the collector requests them: the exchange endpoint's first,
+ * then the stash endpoint's. This is the seed, not the list to read: the server's `categories` table holds these and the
+ * ones discovered since, and serves them at `/prices/categories`. Only a client that cannot reach the server falls back to
+ * it. Only PoE 2 is filled in; PoE 1 arrives with its own collector.
  */
-export const CATEGORIES: Record<Game, readonly Category[]> = {
+export const BUILT_IN_CATEGORIES: Record<Game, readonly Category[]> = {
     poe2: [
         { id: 'Currency', label: 'Currency', endpoint: 'exchange', group: 'economy' },
         { id: 'Fragments', label: 'Fragments', endpoint: 'exchange', group: 'economy' },
@@ -54,7 +61,12 @@ export const CATEGORIES: Record<Game, readonly Category[]> = {
     poe1: [],
 };
 
-/** A game's categories on one endpoint, in list order. */
-export function categoriesOnEndpoint(game: Game, endpoint: CategoryEndpoint): Category[] {
-    return CATEGORIES[game].filter((category) => category.endpoint === endpoint);
+/** The categories on one endpoint, in list order. */
+export function categoriesOnEndpoint(categories: readonly Category[], endpoint: CategoryEndpoint): Category[] {
+    return categories.filter((category) => category.endpoint === endpoint);
+}
+
+/** A category's display name ("Uncut gems"), falling back to the raw id for one that is not in the list. */
+export function toCategoryLabel(categories: readonly Category[], categoryId: string): string {
+    return categories.find((category) => category.id === categoryId)?.label ?? categoryId;
 }

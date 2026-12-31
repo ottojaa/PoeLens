@@ -8,6 +8,7 @@ import { runCycle } from '../collector/runtime.js';
 import { createPoeNinjaPoe2Adapter } from '../collector/sources/poe-ninja/poe2.js';
 import { createPgCollectorStore } from '../collector/store-pg.js';
 import { createApiToken } from '../services/api-tokens/index.js';
+import { addCategories } from '../services/categories/index.js';
 import { bearer, seedUser, signIn } from '../testing/auth-helpers.js';
 import { buildTestApp } from '../testing/build-app.js';
 import { FakeNinja } from '../testing/fake-ninja.js';
@@ -33,7 +34,7 @@ describe.skipIf(SKIP_DB_TESTS)('the MCP tools, through the SDK client against th
     const adapter = (() => {
         const full = createPoeNinjaPoe2Adapter({ leagues: ['Forbidden Rites'] });
 
-        return { ...full, plan: (known: Parameters<typeof full.plan>[0]) => full.plan(known).filter((request) => COLLECTED.includes(request.category)) };
+        return { ...full, plan: (...args: Parameters<typeof full.plan>) => full.plan(...args).filter((request) => COLLECTED.includes(request.category)) };
     })();
 
     async function itemId(name: string): Promise<number> {
@@ -289,6 +290,21 @@ describe.skipIf(SKIP_DB_TESTS)('the MCP tools, through the SDK client against th
             expect(uniques.text).toMatch(/Fallers:\n1\. \[24h -50\.0%\] The Ordained/);
             expect(uniques.text).toContain('Risers: none');
             expect(await ask(client, 'get_top_movers', { category: 'Bogus' })).toMatchObject({ isError: true });
+        });
+
+        it('knows a category discovered at run time', async () => {
+            const client = await connect();
+
+            expect(await ask(client, 'get_top_movers', { category: 'echoes' })).toMatchObject({ isError: true });
+
+            await addCategories(test.db, 'poe2', [{ id: 'Echoes', label: 'Echoes & Omens', endpoint: 'exchange', group: 'economy' }], new Date());
+
+            try {
+                expect(await ask(client, 'get_top_movers', { category: 'echoes' })).toMatchObject({ isError: false });
+                expect((await ask(client, 'get_top_movers', { category: 'Bogus' })).text).toMatch(/or one of: Currency, .*, Echoes\./);
+            } finally {
+                await test.db.deleteFrom('categories').where('id', '=', 'Echoes').execute();
+            }
         });
     });
 

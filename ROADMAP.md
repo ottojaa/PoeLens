@@ -5,7 +5,7 @@
 Done:
 
 - Invite-only accounts: sign-up and login for the owner and friends, with email and password.
-- A collector that stores poe.ninja Path of Exile 2 prices about every hour, for every category. Hours missed on the currency exchange (a category that starts being tracked late) are filled in from GGG's hourly exchange history. Uniques and other stash items have no such history, so an hour of theirs that is not collected is lost for good.
+- A collector that stores poe.ninja Path of Exile 2 prices about every hour, for every category, including those poe.ninja adds later. Hours missed on the currency exchange (a category that starts being tracked late) are filled in from GGG's hourly exchange history. Uniques and other stash items have no such history, so an hour of theirs that is not collected is lost for good.
 - A configurable economy view with global search.
 - Per-item history charts, so every currency and item shows its trend over time.
 - A watchlist for specific items.

@@ -6,8 +6,7 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { OptionalColumn, SortDirection, SortKey } from '@/lib/economy/columns';
-import { toCategoryLabel } from '@/lib/economy/category-label';
-import { GAME } from '@/lib/economy/use-economy-context';
+import { useCategoryLabel } from '@/lib/economy/use-categories';
 import { UNIT_SHORT } from '@/lib/economy/units';
 import { formatLiquidity, formatLiquidityWithUnit, formatPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -75,7 +74,19 @@ export interface RowOptions {
     animate?: boolean;
 }
 
-function Row({ row, scopeKey, columns, options }: { row: TableRow; scopeKey: string; columns: readonly OptionalColumn[]; options: RowOptions }) {
+function Row({
+    row,
+    scopeKey,
+    columns,
+    categoryLabel,
+    options,
+}: {
+    row: TableRow;
+    scopeKey: string;
+    columns: readonly OptionalColumn[];
+    categoryLabel: string;
+    options: RowOptions;
+}) {
     const shows = (column: OptionalColumn) => columns.includes(column);
     const { watch, liquidityUnits, animate } = options;
     const Tr = animate ? motion.tr : 'tr';
@@ -99,7 +110,7 @@ function Row({ row, scopeKey, columns, options }: { row: TableRow; scopeKey: str
                         >
                             {row.item.name}
                         </Link>
-                        <span className="text-muted-foreground truncate text-xs">{row.item.baseType ?? toCategoryLabel(GAME, row.item.category)}</span>
+                        <span className="text-muted-foreground truncate text-xs">{row.item.baseType ?? categoryLabel}</span>
                     </div>
                 </div>
             </td>
@@ -175,6 +186,7 @@ export function EconomyTable({
     liquidityLabel: string;
 }) {
     const shows = (column: OptionalColumn) => columns.includes(column);
+    const toLabel = useCategoryLabel();
     const rowOptions = { ...options, animate: options.animate === true && canAnimateLayout(rows.length) };
 
     return (
@@ -198,7 +210,14 @@ export function EconomyTable({
             <tbody>
                 <MaybePresence enabled={rowOptions.animate}>
                     {rows.map((row) => (
-                        <Row key={row.item.id} row={row} scopeKey={scopeKey} columns={columns} options={rowOptions} />
+                        <Row
+                            key={row.item.id}
+                            row={row}
+                            scopeKey={scopeKey}
+                            columns={columns}
+                            categoryLabel={toLabel(row.item.category)}
+                            options={rowOptions}
+                        />
                     ))}
                 </MaybePresence>
             </tbody>

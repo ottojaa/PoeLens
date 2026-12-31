@@ -2,13 +2,14 @@ import type { WatchlistUnlisted } from '@poelens/shared';
 import { Link } from '@tanstack/react-router';
 import { ItemIcon } from '@/components/economy/ItemIcon';
 import type { WatchControls } from '@/lib/watchlist/controls';
-import { toCategoryLabel } from '@/lib/economy/category-label';
-import { GAME } from '@/lib/economy/use-economy-context';
+import { useCategoryLabel } from '@/lib/economy/use-categories';
 import { AnimatedList } from '@/motion/AnimatedList';
 import { WatchStar } from './WatchStar';
 
 /** Watched items the league has no price for: kept on the list so they can be opened or removed. */
 export function UnlistedItems({ items, league, controls }: { items: readonly WatchlistUnlisted[]; league: string; controls: WatchControls }) {
+    const toLabel = useCategoryLabel();
+
     if (items.length === 0) return null;
 
     return (
@@ -32,7 +33,7 @@ export function UnlistedItems({ items, league, controls }: { items: readonly Wat
                                 <ItemIcon item={item} />
                                 <span className="flex min-w-0 flex-col">
                                     <span className="truncate font-semibold">{item.name}</span>
-                                    <span className="text-muted-foreground truncate text-xs">{toCategoryLabel(GAME, item.category)}</span>
+                                    <span className="text-muted-foreground truncate text-xs">{toLabel(item.category)}</span>
                                 </span>
                             </Link>
                         </div>

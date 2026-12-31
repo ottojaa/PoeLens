@@ -7,6 +7,7 @@ import { startScheduler } from './scheduler.js';
 
 interface Logger {
     info(message: string): void;
+    warn(message: string): void;
     error(details: { err: unknown }, message: string): void;
 }
 
@@ -17,7 +18,7 @@ export interface StartCollectorOptions {
 
 /** Starts the in-process scheduler and returns the function that stops it (waiting for a cycle in flight). */
 export function startCollector({ db, log }: StartCollectorOptions): () => Promise<void> {
-    const collector = createCollector({ db, contact: env.COLLECTOR_CONTACT, leagues: env.COLLECTOR_LEAGUES });
+    const collector = createCollector({ db, contact: env.COLLECTOR_CONTACT, leagues: env.COLLECTOR_LEAGUES, log });
     const abort = new AbortController();
     // A pool of its own, so the lock connection (held for a whole cycle) never competes with the API's queries.
     const pool = new Pool({ connectionString: env.DATABASE_URL, max: 1 });

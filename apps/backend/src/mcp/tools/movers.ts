@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { CATEGORIES, DEFAULT_UNIT, MOVER_WINDOWS, type Game, type PriceRow } from '@poelens/shared';
+import { DEFAULT_UNIT, MOVER_WINDOWS, type Category, type PriceRow } from '@poelens/shared';
 import { z } from 'zod';
+import { loadCategories } from '../../services/categories/index.js';
 import { getMoversIn } from '../../services/prices/index.js';
 import { toAutoRow } from '../../services/prices/display-unit.js';
 import { readDefaults, type ToolContext } from '../context.js';
@@ -11,10 +12,9 @@ import { resolveLeagueArg } from '../leagues.js';
 const GROUPS = ['all', 'uniques', 'economy'] as const;
 
 /** The categories a `category` argument means: undefined for all of them, the group's, or the one named. */
-function toCategories(game: Game, category: string): string[] | undefined {
+function toCategories(all: readonly Category[], category: string): string[] | undefined {
     if (category === 'all') return undefined;
 
-    const all = CATEGORIES[game];
     const inGroup = all.filter((entry) => entry.group === category).map((entry) => entry.id);
 
     if (inGroup.length || GROUPS.some((group) => group === category)) return inGroup;
@@ -56,7 +56,7 @@ export function registerMoverTools(server: McpServer, ctx: ToolContext) {
                 const result = await getMoversIn(ctx.db, {
                     game: args.game,
                     league: league.name,
-                    categories: toCategories(args.game, args.category),
+                    categories: toCategories(await loadCategories(ctx.db, args.game), args.category),
                     window: args.window,
                     limit: args.limit,
                     includeLowConfidence: false,

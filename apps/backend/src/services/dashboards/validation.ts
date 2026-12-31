@@ -1,6 +1,7 @@
-import { ValidationError, findUnknownCategories, type Game, type Panel } from '@poelens/shared';
+import { ValidationError, findUnknownCategories, type Category, type Game, type Panel } from '@poelens/shared';
 import type { Kysely } from 'kysely';
 import type { Database } from '../../db/schema.js';
+import { loadCategories } from '../categories/index.js';
 
 /** The ids of items the blocks point at: each Price block's items and its quote. */
 function toItemIds(panels: readonly Pick<Panel, 'blocks'>[]): Set<number> {
@@ -17,9 +18,9 @@ function toItemIds(panels: readonly Pick<Panel, 'blocks'>[]): Set<number> {
     return ids;
 }
 
-/** The category ids blocks name that the game does not have: those a List's scope names. */
-function findUnknownCategoryIds(game: Game, panels: readonly Pick<Panel, 'blocks'>[]): string[] {
-    const unknown = panels.flatMap((panel) => panel.blocks).flatMap((block) => (block.type === 'list' ? findUnknownCategories(game, block.scope) : []));
+/** The category ids blocks name that are not tracked: those a List's scope names. */
+function findUnknownCategoryIds(categories: readonly Category[], panels: readonly Pick<Panel, 'blocks'>[]): string[] {
+    const unknown = panels.flatMap((panel) => panel.blocks).flatMap((block) => (block.type === 'list' ? findUnknownCategories(categories, block.scope) : []));
 
     return [...new Set(unknown)];
 }
@@ -33,7 +34,7 @@ export async function assertPanelsKnown(db: Kysely<Database>, game: Game, panels
 
     if (unknownItems.length) throw new ValidationError('Unknown items for this game', { itemIds: unknownItems });
 
-    const unknownCategories = findUnknownCategoryIds(game, panels);
+    const unknownCategories = findUnknownCategoryIds(await loadCategories(db, game), panels);
 
     if (unknownCategories.length) throw new ValidationError('Unknown categories for this game', { categories: unknownCategories });
 }

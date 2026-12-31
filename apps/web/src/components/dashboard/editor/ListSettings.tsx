@@ -1,11 +1,11 @@
 import {
-    CATEGORIES,
     LIST_RANKS,
     MAX_BLOCK_NAME,
     MAX_LIST_ROWS,
     MAX_MIN_VALUE,
     MAX_MIN_LIQUIDITY,
     MOVER_WINDOWS,
+    type Category,
     type ListBlock,
     type ListRank,
     type Scope,
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { toFixedUnit, toPanelUnit } from '@/lib/dashboard/panel-unit';
+import { useCategories } from '@/lib/economy/use-categories';
 import { GAME } from '@/lib/economy/use-economy-context';
 import { MOVER_WINDOW_LABEL, toListTitle } from '../blocks/block-format';
 import { UnitMark } from '../blocks/UnitMark';
@@ -41,10 +42,10 @@ function fromScopeChoice(choice: string, current: Scope): Scope {
     return kind === 'category' && value ? { categories: [value] } : current;
 }
 
-function scopeOptions(scope: Scope) {
+function scopeOptions(categories: readonly Category[], scope: Scope) {
     const options = [
         ...Object.entries(GROUP_LABEL).map(([group, label]) => ({ value: 'group:' + group, label })),
-        ...CATEGORIES[GAME].map((category) => ({ value: 'category:' + category.id, label: category.label })),
+        ...categories.map((category) => ({ value: 'category:' + category.id, label: category.label })),
     ];
 
     return 'categories' in scope && scope.categories.length > 1 ? [{ value: 'several', label: scope.categories.length + ' categories' }, ...options] : options;
@@ -84,6 +85,7 @@ function RowStepper({ value, onChange }: { value: number; onChange: (value: numb
 /** A List block's settings: where it looks, how it ranks, the floors an item must clear, how many rows, and a label. */
 export function ListSettings({ block, panel, patch }: SettingsProps<ListBlock>) {
     const { headerUnit } = useEditor();
+    const categories = useCategories();
     const panelUnit = toFixedUnit(GAME, toPanelUnit(panel, headerUnit));
     const ranksChange = block.rank !== 'price';
 
@@ -93,7 +95,7 @@ export function ListSettings({ block, panel, patch }: SettingsProps<ListBlock>) 
                 <ChoiceMenu
                     label="Category"
                     value={toScopeChoice(block.scope)}
-                    options={scopeOptions(block.scope)}
+                    options={scopeOptions(categories, block.scope)}
                     onChange={(choice) => patch({ scope: fromScopeChoice(choice, block.scope) })}
                 />
             </Field>
@@ -159,7 +161,7 @@ export function ListSettings({ block, panel, patch }: SettingsProps<ListBlock>) 
                     id={'name-' + block.id}
                     value={block.name ?? ''}
                     maxLength={MAX_BLOCK_NAME}
-                    placeholder={toListTitle(GAME, { ...block, name: undefined })}
+                    placeholder={toListTitle(categories, { ...block, name: undefined })}
                     onChange={(event) => patch({ name: event.target.value || undefined })}
                 />
             </Field>

@@ -1,9 +1,9 @@
-import { CATEGORIES } from '@poelens/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { Command, CommandEmpty, CommandInput, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { SEARCH_MIN_LENGTH, useLatest, usePriceSearch, type PriceScope } from '@/lib/api/prices';
+import { useCategories } from '@/lib/economy/use-categories';
 import { GAME, useEconomyContext } from '@/lib/economy/use-economy-context';
 import { useDebouncedValue } from '@/lib/use-debounced';
 import { useWatchlist } from '@/lib/api/watchlist';
@@ -35,6 +35,7 @@ function usePaletteResults(needle: string, scope: PriceScope) {
     const debounced = useDebouncedValue(needle, SEARCH_DEBOUNCE_MS);
     const search = usePriceSearch(GAME, debounced);
     const watchlist = useWatchlist();
+    const tracked = useCategories();
     const found = debounced.length >= SEARCH_MIN_LENGTH ? (search.data?.results ?? []) : [];
     const latest = useLatest(
         scope,
@@ -48,7 +49,7 @@ function usePaletteResults(needle: string, scope: PriceScope) {
     const watched = needle ? found.filter((match) => watchlist.isWatched(match.item.id)) : toRecentlyAdded(watchlist.rows, watchlist.unlisted, RECENT_WATCHED);
     const matches = found.filter((match) => !watchlist.isWatched(match.item.id));
     const lowered = needle.toLowerCase();
-    const categories = CATEGORIES[GAME].filter((category) => category.label.toLowerCase().includes(lowered));
+    const categories = tracked.filter((category) => category.label.toLowerCase().includes(lowered));
     const offersWatchlist = watchlist.answer !== undefined && 'watchlist'.includes(lowered);
     const searching = needle.length >= SEARCH_MIN_LENGTH && (needle !== debounced || search.isFetching);
 

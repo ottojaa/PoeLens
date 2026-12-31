@@ -1,3 +1,4 @@
+import type { CategoryEndpoint, CategoryGroup } from '@poelens/shared';
 import type { ColumnType, Generated } from 'kysely';
 
 /**
@@ -12,6 +13,18 @@ export interface LeaguesTable {
     current: Generated<boolean>;
     first_seen: Date;
     last_seen: Date;
+}
+
+export interface CategoriesTable {
+    game: string;
+    /** poe.ninja's `type` query value; `items.category` holds the same. */
+    id: string;
+    label: string;
+    endpoint: CategoryEndpoint;
+    nav_group: CategoryGroup;
+    /** Place in the built-in list; null for a discovered category, which sorts after those. */
+    position: number | null;
+    first_seen: Date;
 }
 
 export interface ItemsTable {
@@ -315,6 +328,7 @@ export interface Database {
     game_passive_trees: GamePassiveTreesTable;
     game_ascendancy_nodes: GameAscendancyNodesTable;
     leagues: LeaguesTable;
+    categories: CategoriesTable;
     items: ItemsTable;
     item_keys: ItemKeysTable;
     raw_responses: RawResponsesTable;

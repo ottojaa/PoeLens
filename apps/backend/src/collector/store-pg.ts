@@ -1,6 +1,7 @@
 import type { Game } from '@poelens/shared';
 import type { Kysely, Transaction } from 'kysely';
 import type { Database } from '../db/schema.js';
+import { addCategories, loadCategories } from '../services/categories/index.js';
 import type { CollectorStore, LatestRaw, RawFilter, RawRecord, RunSummary } from './store.js';
 import type { EntryFact, LeagueFact, LeagueRecord, ParsedFacts, RequestKey } from './types.js';
 
@@ -235,6 +236,16 @@ export function createPgCollectorStore(db: Kysely<Database>): CollectorStore {
 
         async loadLeagues(game): Promise<LeagueRecord[]> {
             return db.selectFrom('leagues').select(['name', 'hardcore', 'current']).where('game', '=', game).orderBy('name').execute();
+        },
+
+        loadCategories: (game) => loadCategories(db, game),
+
+        addCategories: (game, categories, firstSeen) => addCategories(db, game, categories, firstSeen),
+
+        async hasAnyItem(game, names) {
+            const row = await db.selectFrom('items').select('id').where('game', '=', game).where('name', 'in', names).limit(1).executeTakeFirst();
+
+            return row !== undefined;
         },
 
         async findLatestRaw(source, game, key: RequestKey): Promise<LatestRaw | null> {

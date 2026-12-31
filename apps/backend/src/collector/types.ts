@@ -1,4 +1,4 @@
-import type { Game } from '@poelens/shared';
+import type { Category, Game } from '@poelens/shared';
 
 /** One HTTP request a data source needs made. `league` and `category` are empty strings when the request has none. */
 export interface RequestSpec {
@@ -74,8 +74,8 @@ export interface SourceAdapter {
     parserVersion: number;
     /** The request that lists the leagues. */
     discover(): RequestSpec;
-    /** The requests of one cycle, given the leagues the store knows. */
-    plan(leagues: LeagueRecord[]): RequestSpec[];
+    /** The requests for these categories in the leagues to collect, out of those the store knows. */
+    plan(leagues: LeagueRecord[], categories: readonly Category[]): RequestSpec[];
     /** Pure: the same body always gives the same facts. Throws `ParseError` when the body is not the expected shape. */
     parse(key: RequestKey, body: string): ParsedFacts;
 }

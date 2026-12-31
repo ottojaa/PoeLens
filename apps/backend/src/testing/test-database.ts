@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Kysely, Migrator, PostgresDialect, sql, type Migration, type MigrationProvider } from 'kysely';
 import { Pool } from 'pg';
 import type { Database } from '../db/schema.js';
+import { syncBuiltInCategories } from '../services/categories/index.js';
 
 /**
  * A real TimescaleDB for tests that must prove what a query returns (units, confidence, latest/unlisted, buckets, the
@@ -50,11 +51,13 @@ function toKysely(connectionString: string): Kysely<Database> {
     return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }
 
-/** Applies every migration. */
+/** Applies every migration, then writes the built-in categories, as `db/migrate.ts` does. */
 export async function migrateUp(db: Kysely<Database>): Promise<void> {
     const { error } = await new Migrator({ db, provider }).migrateToLatest();
 
     if (error) throw error;
+
+    await syncBuiltInCategories(db);
 }
 
 /** Rolls back every applied migration, newest first. */

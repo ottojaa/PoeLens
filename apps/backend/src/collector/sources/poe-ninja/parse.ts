@@ -1,7 +1,7 @@
 import type { Unit } from '@poelens/shared';
 import { z } from 'zod';
 import { ParseError, type EntryFact, type ItemFact, type LeagueFact, type ParsedFacts, type PriceFact } from '../../types.js';
-import { ExchangeBodySchema, LeaguesBodySchema, StashBodySchema } from './schemas.js';
+import { ExchangeBodySchema, LeaguesBodySchema, OverviewLinesSchema, StashBodySchema } from './schemas.js';
 
 /** A unique with fewer listings than this has a price that one seller sets (a lone listing shows 39,235,000 divine). */
 export const MIN_LISTINGS = 5;
@@ -69,6 +69,14 @@ function toImageUrl(image: string | null | undefined): string | null {
     const url = isPath ? IMAGE_HOST + image : image;
 
     return url.startsWith('https://') && URL.canParse(url) ? url : null;
+}
+
+/**
+ * Whether an overview lists nothing. poe.ninja answers a category it does not have with a 200 of this shape, so this
+ * reads `lines` alone and leaves the rest of the body unchecked.
+ */
+export function hasNoLines(body: string): boolean {
+    return parseJson(OverviewLinesSchema, body, 'overview').lines.length === 0;
 }
 
 type Core = z.infer<typeof ExchangeBodySchema>['core'];

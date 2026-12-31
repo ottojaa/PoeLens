@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
+import type { Category } from '@poelens/shared';
 import type { Fetcher } from './http.js';
 import { gzipBody, gunzipBody, type CollectorStore, type NewRaw, type RunSummary } from './store.js';
-import { ParseError, type RequestSpec, type SourceAdapter } from './types.js';
+import { ParseError, type LeagueRecord, type RequestSpec, type SourceAdapter } from './types.js';
 
 export interface CycleDeps {
     adapter: SourceAdapter;
@@ -10,6 +11,8 @@ export interface CycleDeps {
     now?: () => Date;
     /** Aborts the cycle between requests (and the request in flight) when the process is shutting down. */
     signal?: AbortSignal;
+    /** Looks for categories the source has started to list, and returns those now tracked. Must not throw. */
+    discoverCategories?: (leagues: LeagueRecord[]) => Promise<Category[]>;
 }
 
 class FetchError extends Error {}
@@ -110,25 +113,36 @@ async function collectGuarded(spec: RequestSpec, deps: CycleDeps, counts: Counts
     }
 }
 
-/** Returns why the cycle stopped early, or null when it ran every request. */
-async function collectAll(deps: CycleDeps, counts: Counts): Promise<string | null> {
-    const { adapter, store, signal } = deps;
-
-    // The leagues come first so a brand-new league is collected in the same cycle it appears in.
-    await collectGuarded(adapter.discover(), deps, counts);
-
-    // Plans from the leagues already stored when discovery failed, so one bad leagues request never stops the cycle.
-    const plan = adapter.plan(await store.loadLeagues(adapter.game));
-
-    if (!plan.length) return 'No leagues to collect';
-
+/** Returns why it stopped early, or null when it ran every request. */
+async function collectPlan(plan: RequestSpec[], deps: CycleDeps, counts: Counts): Promise<string | null> {
     for (const spec of plan) {
-        if (signal?.aborted) return 'Stopped before the cycle finished';
+        if (deps.signal?.aborted) return 'Stopped before the cycle finished';
 
         await collectGuarded(spec, deps, counts);
     }
 
     return null;
+}
+
+/** Returns why the cycle stopped early, or null when it ran every request. */
+async function collectAll(deps: CycleDeps, counts: Counts): Promise<string | null> {
+    const { adapter, store } = deps;
+
+    // The leagues come first so a brand-new league is collected in the same cycle it appears in.
+    await collectGuarded(adapter.discover(), deps, counts);
+
+    // Plans from the leagues already stored when discovery failed, so one bad leagues request never stops the cycle.
+    const leagues = await store.loadLeagues(adapter.game);
+    const plan = adapter.plan(leagues, await store.loadCategories(adapter.game));
+
+    if (!plan.length) return 'No leagues to collect';
+
+    const stopped = await collectPlan(plan, deps, counts);
+
+    if (stopped || !deps.discoverCategories) return stopped;
+
+    // Last, so that looking for new categories never holds up the prices of those already tracked.
+    return collectPlan(adapter.plan(leagues, await deps.discoverCategories(leagues)), deps, counts);
 }
 
 function toStatus(counts: Counts, stopped: string | null): RunSummary['status'] {
