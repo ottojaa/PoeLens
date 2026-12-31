@@ -117,6 +117,22 @@ describe.skipIf(SKIP_DB_TESTS)('the game-data job against Postgres', () => {
         expect(await storedJson()).toMatchObject({ warnings: [], rowLengthMismatches: [] });
     });
 
+    it('stores the item ids by name, and loads the same patch again when its snapshot predates them', async () => {
+        await run();
+
+        const ids = () => test.db.selectFrom('game_base_items').select('metadata_id').where('name', '=', 'Fixture Ring').execute();
+
+        expect(await ids()).toEqual([{ metadata_id: 'Metadata/Items/Rings/Fixture' }]);
+
+        // A snapshot from a version that did not extract them yet.
+        await sql`DELETE FROM game_base_items`.execute(test.db);
+        await sql`UPDATE game_data_snapshots SET counts = counts #- '{counts,baseItems}'`.execute(test.db);
+
+        expect((await run()).status).toBe('loaded');
+        expect(await ids()).toHaveLength(1);
+        expect((await run()).status).toBe('unchanged');
+    });
+
     it('keeps the old snapshot current when the new patch fails validation', async () => {
         await run();
 

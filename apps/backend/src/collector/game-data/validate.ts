@@ -14,6 +14,7 @@ export const MINIMUM_COUNTS: GameDataCounts = {
     uncutGems: 20,
     areas: 50,
     ascendancyNodes: 100,
+    baseItems: 300,
 };
 
 /** How far a count may fall against the current snapshot before the load looks broken rather than changed. */

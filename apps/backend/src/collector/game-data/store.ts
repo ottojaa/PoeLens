@@ -167,6 +167,11 @@ export async function saveSnapshot(db: Kysely<Database>, snapshot: NewSnapshot):
 
         await insertGemRows(trx, id, snapshot.data);
         await insertCampaignRows(trx, id, snapshot.data);
+        await insertBatched(
+            trx,
+            'game_base_items',
+            snapshot.data.baseItems.map((item) => ({ snapshot_id: id, metadata_id: item.metadataId, name: item.name })),
+        );
         await trx
             .insertInto('game_passive_trees')
             .values({ snapshot_id: id, data: JSON.stringify(snapshot.tree) })

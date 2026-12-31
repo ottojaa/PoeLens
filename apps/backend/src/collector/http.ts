@@ -3,6 +3,8 @@ export interface FetchResult {
     status: number;
     etag: string | null;
     body: Buffer;
+    /** The `Retry-After` header as sent: seconds or an HTTP date. */
+    retryAfter?: string | null;
 }
 
 export interface Fetcher {
@@ -57,7 +59,12 @@ export function createFetcher(options: FetcherOptions): Fetcher {
         try {
             const response = await fetchImpl(url, { headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
 
-            return { status: response.status, etag: response.headers.get('etag'), body: Buffer.from(await response.arrayBuffer()) };
+            return {
+                status: response.status,
+                etag: response.headers.get('etag'),
+                body: Buffer.from(await response.arrayBuffer()),
+                retryAfter: response.headers.get('retry-after'),
+            };
         } finally {
             lastFinishedAt = now();
         }

@@ -51,6 +51,7 @@ export const SOURCE_TABLES: Record<GameDataKind, TableName[]> = {
     areas: ['WorldAreas'],
     // From GGG's passive tree export, not the game tables.
     ascendancyNodes: [],
+    baseItems: ['BaseItemTypes'],
 };
 
 export function toStoredMismatch(mismatch: RowLengthMismatch): StoredMismatch {

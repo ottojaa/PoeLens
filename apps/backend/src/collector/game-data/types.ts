@@ -63,6 +63,12 @@ export interface AscendancyNode {
     isStart: boolean;
 }
 
+/** Any item base in the game: how a name maps to the id GGG's own APIs use. Names repeat (a currency and a quest item). */
+export interface BaseItem {
+    metadataId: string;
+    name: string;
+}
+
 export interface GameData {
     gems: Gem[];
     levelRequirements: LevelRequirement[];
@@ -70,6 +76,7 @@ export interface GameData {
     uncutGems: UncutGem[];
     areas: Area[];
     ascendancyNodes: AscendancyNode[];
+    baseItems: BaseItem[];
 }
 
 /** Rows per table: stored with each snapshot, and what the next load is compared with. */
@@ -83,6 +90,7 @@ export function toCounts(data: GameData): GameDataCounts {
         uncutGems: data.uncutGems.length,
         areas: data.areas.length,
         ascendancyNodes: data.ascendancyNodes.length,
+        baseItems: data.baseItems.length,
     };
 }
 

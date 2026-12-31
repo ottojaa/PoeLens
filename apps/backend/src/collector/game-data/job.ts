@@ -9,7 +9,7 @@ import { loadCurrentSnapshot, saveSnapshot, type SnapshotIdentity, type StoredSn
 import { parseTables, TABLE_SPECS } from './tables.js';
 import { toAscendancyNodes } from './tree.js';
 import { toCounts, type GameDataCounts } from './types.js';
-import { validateGameData } from './validate.js';
+import { MINIMUM_COUNTS, validateGameData } from './validate.js';
 
 const GAME: Game = 'poe2';
 
@@ -33,9 +33,15 @@ export type GameDataJobResult =
     | { status: 'rejected'; patchVersion: string; problems: string[]; warnings: string[] }
     | { status: 'failed'; error: string };
 
+/** False for a snapshot stored by a version that extracted less than this one does: it is loaded again to fill in the rest. */
+function hasEveryKind(snapshot: StoredSnapshot): boolean {
+    return Object.keys(MINIMUM_COUNTS).every((kind) => snapshot.counts?.[kind as keyof GameDataCounts] !== undefined);
+}
+
 function isSame(current: StoredSnapshot | null, next: SnapshotIdentity): boolean {
     return (
         current !== null &&
+        hasEveryKind(current) &&
         current.patchVersion === next.patchVersion &&
         current.schemaCreatedAt.getTime() === next.schemaCreatedAt.getTime() &&
         current.treeVersion === next.treeVersion

@@ -12,6 +12,7 @@ describe('row-length mismatches', () => {
             'levelRequirements',
             'uncutGems',
             'questRewards',
+            'baseItems',
         ]);
     });
 

@@ -1,4 +1,4 @@
-import type { CollectorHealth, CollectorRunSummary } from '@poelens/shared';
+import type { BackfillProgress, CollectorHealth, CollectorRunSummary } from '@poelens/shared';
 import { probeQuery } from '../db/health-probe.js';
 import type { CollectorRunStatus } from '../db/schema.js';
 import { CYCLE_INTERVAL_MS } from './scheduler.js';
@@ -77,4 +77,19 @@ export async function probeCollectorRuns(source: string, game: string): Promise<
     const [row] = rows;
 
     return { latest: row ?? null, lastSuccessAt: row?.last_success_at ?? null };
+}
+
+/** How far the price backfill is, in hours of history. Null when there was never anything to fill, or it cannot be read. */
+export async function probeBackfill(game: string): Promise<BackfillProgress | null> {
+    const rows = await probeQuery<BackfillProgress>(
+        `SELECT count(*) FILTER (WHERE pending)::int AS "hoursLeft",
+                count(*) FILTER (WHERE failed AND NOT pending)::int AS "hoursFailed",
+                count(*) FILTER (WHERE NOT pending AND NOT failed)::int AS "hoursDone"
+           FROM (SELECT bool_or(status = 'pending') AS pending, bool_or(status = 'failed') AS failed
+                   FROM price_backfill_hours WHERE game = $1 GROUP BY hour) hours`,
+        [game],
+    );
+    const progress = rows?.[0];
+
+    return progress && progress.hoursLeft + progress.hoursFailed + progress.hoursDone > 0 ? progress : null;
 }
