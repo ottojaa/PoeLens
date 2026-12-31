@@ -22,7 +22,8 @@ export const ExchangeBodySchema = z.object({
             volumePrimaryValue: z.number().nonnegative(),
         }),
     ),
-    items: z.array(z.object({ id: z.string().min(1), name: z.string().min(1), image: z.string().nullish() })),
+    // A picture is decoration: a value that is not text reads as none instead of failing the whole response.
+    items: z.array(z.object({ id: z.string().min(1), name: z.string().min(1), image: z.string().nullish().catch(null) })),
 });
 
 export const StashBodySchema = z.object({

@@ -27,6 +27,7 @@ export const CATEGORIES: Record<Game, readonly Category[]> = {
     poe2: [
         { id: 'Currency', label: 'Currency', endpoint: 'exchange', group: 'economy' },
         { id: 'Fragments', label: 'Fragments', endpoint: 'exchange', group: 'economy' },
+        { id: 'Forgemarks', label: 'Forgemarks & Bloodmarks', endpoint: 'exchange', group: 'economy' },
         { id: 'Abyss', label: 'Abyss', endpoint: 'exchange', group: 'economy' },
         { id: 'UncutGems', label: 'Uncut gems', endpoint: 'exchange', group: 'economy' },
         { id: 'LineageSupportGems', label: 'Lineage support gems', endpoint: 'exchange', group: 'economy' },

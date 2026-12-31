@@ -52,6 +52,29 @@ describe('parseExchange', () => {
         expect(entryFor(facts, 'exchange:divine').item.icon).toMatch(/^https:\/\/web\.poecdn\.com\/gen\/image\//);
     });
 
+    it.each([
+        ['an absolute https address as it is', 'https://assets.poe.ninja/poe2/items/a.webp', 'https://assets.poe.ninja/poe2/items/a.webp'],
+        ["a path on GGG's image host", '/gen/image/a.png', 'https://web.poecdn.com/gen/image/a.png'],
+        ['nothing for null', null, null],
+        ['nothing for an absent image', undefined, null],
+        ['nothing for an empty string', '', null],
+        ['nothing for http', 'http://assets.poe.ninja/a.webp', null],
+        ['nothing for another scheme', 'data:image/png;base64,AAAA', null],
+        ['nothing for a script', 'javascript:alert(1)', null],
+        ['nothing for a protocol-relative address', '//assets.poe.ninja/a.webp', null],
+        ['nothing for a relative path', 'items/a.webp', null],
+        ['nothing for an https address with no host', 'https://', null],
+        ['nothing for a value that is not text', 42, null],
+    ])('stores %s', (_, image, icon) => {
+        const body = JSON.stringify({
+            core: { primary: 'divine', rates: { exalted: 400, chaos: 13 } },
+            lines: [{ id: 'a', primaryValue: 1, volumePrimaryValue: 1 }],
+            items: [{ id: 'a', name: 'A', image }],
+        });
+
+        expect(entryFor(parseExchange('Currency', body), 'exchange:a').item.icon).toBe(icon);
+    });
+
     it('converts into every unit with this response own rates', () => {
         const mirror = entryFor(facts, 'exchange:mirror').price;
 
@@ -147,13 +170,13 @@ describe('the poe.ninja PoE 2 adapter', () => {
         expect(() => adapter.parse({ kind: 'builds', league: '', category: '' }, '{}')).toThrow('Unknown request kind: builds');
     });
 
-    it('plans 23 requests for each of the current league and its hardcore version, and only economy endpoints', () => {
+    it('plans 24 requests for each of the current league and its hardcore version, and only economy endpoints', () => {
         const plan = adapter.plan(known);
         const leagues = new Set(plan.map((spec) => spec.league));
 
-        expect(plan).toHaveLength(46);
+        expect(plan).toHaveLength(48);
         expect([...leagues]).toEqual(['Forbidden Rites', 'HC Forbidden Rites']);
-        expect(plan.filter((spec) => spec.league === 'Forbidden Rites').filter((spec) => spec.kind === 'exchange')).toHaveLength(14);
+        expect(plan.filter((spec) => spec.league === 'Forbidden Rites').filter((spec) => spec.kind === 'exchange')).toHaveLength(15);
         expect(plan.filter((spec) => spec.league === 'Forbidden Rites').filter((spec) => spec.kind === 'stash')).toHaveLength(9);
 
         for (const spec of plan) expect(spec.url).toMatch(/^https:\/\/poe\.ninja\/poe2\/api\/economy\/(exchange|stash)\/current\/(item\/)?overview\?/);

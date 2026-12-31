@@ -20,11 +20,11 @@ describe('runCycle', () => {
         const { ninja, store, cycle } = setup();
         const summary = await cycle();
 
-        expect(summary).toMatchObject({ status: 'success', requests: 24, unchanged: 0, stored: 24, parseErrors: 0, fetchErrors: 0, error: null });
+        expect(summary).toMatchObject({ status: 'success', requests: 25, unchanged: 0, stored: 25, parseErrors: 0, fetchErrors: 0, error: null });
         expect(ninja.calls[0]?.url).toBe('https://poe.ninja/poe2/api/economy/leagues');
-        expect(store.raws).toHaveLength(24);
-        expect(store.raws.every((raw) => raw.parserVersion === 1 && raw.parseError === null)).toBe(true);
-        expect(summary.priceRows).toBe(14 * 12 + 9 * 6);
+        expect(store.raws).toHaveLength(25);
+        expect(store.raws.every((raw) => raw.parserVersion === 2 && raw.parseError === null)).toBe(true);
+        expect(summary.priceRows).toBe(15 * 12 + 9 * 6);
         expect(store.runs[0]?.summary?.status).toBe('success');
     });
 
@@ -58,10 +58,10 @@ describe('runCycle', () => {
 
         const second = await cycle();
 
-        expect(second).toMatchObject({ status: 'success', requests: 24, unchanged: 24, stored: 0, priceRows: 0 });
+        expect(second).toMatchObject({ status: 'success', requests: 25, unchanged: 25, stored: 0, priceRows: 0 });
         expect(ninja.calls.every((call) => call.etag !== null)).toBe(true);
-        expect(store.raws).toHaveLength(24);
-        expect(store.applied).toHaveLength(24);
+        expect(store.raws).toHaveLength(25);
+        expect(store.applied).toHaveLength(25);
     });
 
     it('treats a 200 with an identical body like a 304, and moves the new ETag onto the existing row', async () => {
@@ -72,8 +72,8 @@ describe('runCycle', () => {
 
         const second = await cycle();
 
-        expect(second).toMatchObject({ status: 'success', unchanged: 24, stored: 0, priceRows: 0 });
-        expect(store.raws).toHaveLength(24);
+        expect(second).toMatchObject({ status: 'success', unchanged: 25, stored: 0, priceRows: 0 });
+        expect(store.raws).toHaveLength(25);
         expect(store.raws.every((raw) => raw.etag?.endsWith('-v2"'))).toBe(true);
     });
 
@@ -92,8 +92,8 @@ describe('runCycle', () => {
 
         const second = await cycle();
 
-        expect(second).toMatchObject({ stored: 1, unchanged: 23, priceRows: 6 });
-        expect(store.raws).toHaveLength(25);
+        expect(second).toMatchObject({ stored: 1, unchanged: 24, priceRows: 6 });
+        expect(store.raws).toHaveLength(26);
     });
 
     it('keeps the response archived when writing its rows fails, and reports the cycle as failed', async () => {
@@ -119,7 +119,7 @@ describe('runCycle', () => {
         const summary = await cycle();
         const broken = store.raws.find((raw) => raw.category === 'Currency')!;
 
-        expect(summary).toMatchObject({ status: 'partial', parseErrors: 1, stored: 24 });
+        expect(summary).toMatchObject({ status: 'partial', parseErrors: 1, stored: 25 });
         expect(broken.parseError).toMatch(/^Unexpected exchange response/);
         expect(broken.parserVersion).toBeNull();
         expect(gunzipBody(broken.body)).toBe('{"unexpected":"shape"}');
@@ -133,7 +133,7 @@ describe('runCycle', () => {
 
         const summary = await cycle();
 
-        expect(summary).toMatchObject({ status: 'partial', fetchErrors: 1, stored: 23 });
+        expect(summary).toMatchObject({ status: 'partial', fetchErrors: 1, stored: 24 });
     });
 
     it('fails when nothing can be fetched, with a short message', async () => {
