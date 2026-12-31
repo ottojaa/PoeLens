@@ -1,7 +1,14 @@
 import { extractAreas, extractQuestRewards, extractUncutGems } from './extract-campaign.js';
 import { extractGems, extractLevelRequirements } from './extract-gems.js';
 import type { Tables } from './tables.js';
-import type { AscendancyNode, GameData } from './types.js';
+import type { AscendancyNode, BaseItem, GameData } from './types.js';
+
+/** Every named item base, once per id. */
+function extractBaseItems(tables: Tables): BaseItem[] {
+    const byId = new Map(tables.BaseItemTypes.filter((row) => row.Id && row.Name.trim()).map((row) => [row.Id, row.Name.trim()]));
+
+    return [...byId].map(([metadataId, name]) => ({ metadataId, name }));
+}
 
 /** Everything one load stores, from the parsed game tables and the passive tree's ascendancy nodes. */
 export function extractGameData(tables: Tables, ascendancyNodes: AscendancyNode[]): GameData {
@@ -16,5 +23,6 @@ export function extractGameData(tables: Tables, ascendancyNodes: AscendancyNode[
         uncutGems,
         areas: extractAreas(tables),
         ascendancyNodes,
+        baseItems: extractBaseItems(tables),
     };
 }

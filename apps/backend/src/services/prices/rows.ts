@@ -1,5 +1,6 @@
 import { UNITS, type Game, type ItemRef, type Liquidity, type Prices, type PriceChange, type PriceRow, type Unit, type UnitChoice } from '@poelens/shared';
 import { sql, type Kysely, type RawBuilder } from 'kysely';
+import { EXCHANGE_HISTORY_SOURCE } from '../../collector/price-backfill/feed.js';
 import type { Database } from '../../db/schema.js';
 import { toRowUnit } from './display-unit.js';
 import { UNIT_COLUMN } from './series.js';
@@ -47,7 +48,8 @@ export interface RowResult extends ReferenceColumns {
 /**
  * The same item's price about `windowSeconds` before this row, in every unit: the nearest snapshot to that moment,
  * within half a window either side, ignoring low-confidence rows (a lone listing is no reference). Nothing there, no
- * change. The joined columns are named `alias`.
+ * change. The reference may be a backfilled price, which stands in for hours that were not collected. The joined columns
+ * are named `alias`.
  */
 export function referenceJoin(alias: string, windowSeconds: number): RawBuilder<unknown> {
     const columns = sql.join(UNITS.map((unit) => sql.ref(`ref.${UNIT_COLUMN[unit]}`)));
@@ -55,7 +57,8 @@ export function referenceJoin(alias: string, windowSeconds: number): RawBuilder<
     return sql`LEFT JOIN LATERAL (
         SELECT ${columns}
           FROM prices ref
-         WHERE ref.game = p.game AND ref.league = p.league AND ref.item_id = p.item_id AND ref.source = p.source
+         WHERE ref.game = p.game AND ref.league = p.league AND ref.item_id = p.item_id
+           AND ref.source IN (p.source, ${EXCHANGE_HISTORY_SOURCE})
            AND NOT ref.low_confidence
            AND ref.time BETWEEN p.time - make_interval(secs => ${windowSeconds * 1.5}) AND p.time - make_interval(secs => ${windowSeconds * 0.5})
          ORDER BY abs(extract(epoch FROM (p.time - make_interval(secs => ${windowSeconds}) - ref.time)))

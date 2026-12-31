@@ -6,6 +6,9 @@ export const COLLECTOR_LOCK_KEY = 0x706f656c;
 /** The game-data job's own lock ("poeg"): a load runs for minutes and must never hold up a price cycle. */
 export const GAME_DATA_LOCK_KEY = 0x706f6567;
 
+/** The price backfill's own lock ("poeb"): a pass runs for up to an hour. */
+export const PRICE_BACKFILL_LOCK_KEY = 0x706f6562;
+
 export type LockedResult<T> = { ran: true; value: T } | { ran: false };
 
 /**
