@@ -28,6 +28,7 @@ const KIND_LABELS: Record<GameDataKind, string> = {
     questRewards: 'quest rewards',
     areas: 'campaign areas',
     ascendancyNodes: 'ascendancy passives',
+    baseItems: 'item names',
 };
 
 /** "a", "a and b", "a, b and c". */

@@ -57,16 +57,21 @@ export interface RawResponsesTable {
     sha256: string;
     /** Gzipped response body. */
     body: Buffer;
-    /** Null until the response has been parsed and its rows written. */
+    /**
+     * Null until the response has been parsed and its rows written. Always null for `exchange-history` rows (the price
+     * backfill's): only rows with a version count as a category's snapshot, and past prices must never be the current ones.
+     */
     parser_version: number | null;
     parse_error: string | null;
 }
 
 export interface PricesTable {
+    /** When a live snapshot was fetched, or the end of the hour a backfilled price covers. */
     time: Date;
     game: string;
     league: string;
     item_id: number;
+    /** `poe.ninja` for collected prices, `ggg.currency-exchange` for backfilled ones. */
     source: string;
     divine: number;
     exalted: number;
@@ -94,6 +99,26 @@ export interface CollectorRunsTable {
     price_rows: Generated<number>;
     parse_errors: Generated<number>;
     fetch_errors: Generated<number>;
+}
+
+/**
+ * - `pending`: still to fetch. `failed`: the file could not be read or stored; tried again a day after `updated_at`.
+ * - `filled`: at least one price stored. `no_trades`: nothing of the category traded in the league that hour.
+ * - `no_rates`: the league had no divine/exalted or no divine/chaos trades, so nothing could be converted.
+ * - `missing`: GGG has no file for the hour.
+ */
+export type PriceBackfillStatus = 'pending' | 'filled' | 'no_trades' | 'no_rates' | 'missing' | 'failed';
+
+/** One hour of one category in one league that was not collected live: the backfill's work list and its record. */
+export interface PriceBackfillHoursTable {
+    game: string;
+    league: string;
+    category: string;
+    /** The start of the hour the trades fell in. Its prices are stored at the end of it. */
+    hour: Date;
+    status: Generated<PriceBackfillStatus>;
+    price_rows: Generated<number>;
+    updated_at: Generated<Date>;
 }
 
 export type UserRole = 'admin' | 'member';
@@ -267,6 +292,14 @@ export interface GameAreasTable {
     has_waypoint: boolean;
 }
 
+export interface GameBaseItemsTable {
+    snapshot_id: number;
+    /** The id GGG's APIs use, e.g. "Metadata/Items/Currency/CurrencyRerollRare". */
+    metadata_id: string;
+    /** Not unique: a currency and a quest item can share one. */
+    name: string;
+}
+
 export interface GamePassiveTreesTable {
     snapshot_id: number;
     /** GGG's `data.json` as published, as JSON text. */
@@ -291,6 +324,7 @@ export interface Database {
     game_quest_rewards: GameQuestRewardsTable;
     game_uncut_gems: GameUncutGemsTable;
     game_areas: GameAreasTable;
+    game_base_items: GameBaseItemsTable;
     game_passive_trees: GamePassiveTreesTable;
     game_ascendancy_nodes: GameAscendancyNodesTable;
     leagues: LeaguesTable;
@@ -300,6 +334,7 @@ export interface Database {
     raw_responses: RawResponsesTable;
     prices: PricesTable;
     collector_runs: CollectorRunsTable;
+    price_backfill_hours: PriceBackfillHoursTable;
     users: UsersTable;
     user_identities: UserIdentitiesTable;
     refresh_tokens: RefreshTokensTable;

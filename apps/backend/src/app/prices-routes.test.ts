@@ -1,4 +1,5 @@
 import {
+    HealthResponseSchema,
     HistoryResponseSchema,
     LatestResponseSchema,
     LeaguesResponseSchema,
@@ -45,6 +46,34 @@ describe.skipIf(SKIP_DB_TESTS)('price routes for a signed-in user', () => {
 
         return { status: res.statusCode, body: res.json() };
     }
+
+    it('reports the price backfill on /health once it had something to fill, counting each hour of history once', async () => {
+        const backfill = async () => HealthResponseSchema.parse((await get('/health')).body).services.collector.backfill;
+
+        expect(await backfill()).toBeNull();
+
+        const row = (category: string, hour: number, status: 'pending' | 'filled' | 'failed') => ({
+            game: 'poe2',
+            league: 'Forbidden Rites',
+            category,
+            hour: new Date(Date.UTC(2026, 10, 1, hour)),
+            status,
+        });
+
+        await test.db
+            .insertInto('price_backfill_hours')
+            .values([
+                row('A', 1, 'filled'),
+                row('B', 1, 'filled'),
+                row('A', 2, 'failed'),
+                row('B', 2, 'filled'),
+                row('A', 3, 'pending'),
+                row('B', 4, 'pending'),
+            ])
+            .execute();
+
+        expect(await backfill()).toEqual({ hoursDone: 1, hoursFailed: 1, hoursLeft: 2 });
+    });
 
     it('answers the Currency table with its envelope', async () => {
         const { status, body } = await get('/prices/table?game=poe2&category=Currency');
