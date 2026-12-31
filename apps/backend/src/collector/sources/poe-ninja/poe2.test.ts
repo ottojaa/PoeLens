@@ -8,6 +8,7 @@ const BASE = 'https://poe.ninja/poe2/api/economy';
 const EXCHANGE_TYPES = [
     'Currency',
     'Fragments',
+    'Forgemarks',
     'Abyss',
     'UncutGems',
     'LineageSupportGems',

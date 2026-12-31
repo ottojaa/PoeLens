@@ -49,18 +49,18 @@ describe.skipIf(SKIP_DB_TESTS)('the collector against TimescaleDB', () => {
     it('stores leagues, items, prices and raw rows from one cycle', async () => {
         const summary = await cycle();
 
-        expect(summary).toMatchObject({ status: 'success', requests: 24, stored: 24 });
-        // Every category is its own set of items: 14 exchange types of 12 lines and 9 stash types of 6 lines.
-        expect(await count('items')).toBe(14 * 12 + 9 * 6);
-        expect(await count('item_keys')).toBe(14 * 12 + 9 * 6);
-        expect(await count('raw_responses')).toBe(24);
-        expect(await count('prices')).toBe(14 * 12 + 9 * 6);
+        expect(summary).toMatchObject({ status: 'success', requests: 25, stored: 25 });
+        // Every category is its own set of items: 15 exchange types of 12 lines and 9 stash types of 6 lines.
+        expect(await count('items')).toBe(15 * 12 + 9 * 6);
+        expect(await count('item_keys')).toBe(15 * 12 + 9 * 6);
+        expect(await count('raw_responses')).toBe(25);
+        expect(await count('prices')).toBe(15 * 12 + 9 * 6);
         expect(await count('leagues')).toBe(6);
         expect(await count('collector_runs')).toBe(1);
 
         const run = await test.db.selectFrom('collector_runs').selectAll().executeTakeFirstOrThrow();
 
-        expect(run).toMatchObject({ status: 'success', requests: 24, stored: 24, price_rows: 14 * 12 + 9 * 6, parse_errors: 0 });
+        expect(run).toMatchObject({ status: 'success', requests: 25, stored: 25, price_rows: 15 * 12 + 9 * 6, parse_errors: 0 });
         expect(run.finished_at).not.toBeNull();
     });
 
@@ -91,9 +91,9 @@ describe.skipIf(SKIP_DB_TESTS)('the collector against TimescaleDB', () => {
         const before = await allPrices();
         const second = await cycle(60);
 
-        expect(second).toMatchObject({ status: 'success', unchanged: 24, stored: 0, priceRows: 0 });
+        expect(second).toMatchObject({ status: 'success', unchanged: 25, stored: 0, priceRows: 0 });
         expect(await allPrices()).toEqual(before);
-        expect(await count('raw_responses')).toBe(24);
+        expect(await count('raw_responses')).toBe(25);
         expect(await count('collector_runs')).toBe(2);
     });
 
@@ -110,7 +110,7 @@ describe.skipIf(SKIP_DB_TESTS)('the collector against TimescaleDB', () => {
 
         await cycle(60);
 
-        expect(await count('prices')).toBe(14 * 12 + 9 * 6 + 6);
+        expect(await count('prices')).toBe(15 * 12 + 9 * 6 + 6);
         expect(await test.db.selectFrom('items').select(['id', 'name']).orderBy('id').execute()).toEqual(idsBefore);
     });
 
@@ -155,7 +155,7 @@ describe.skipIf(SKIP_DB_TESTS)('the collector against TimescaleDB', () => {
         const store = createPgCollectorStore(test.db);
         const result = await reparseRaw(adapter, store, { kind: 'exchange' });
 
-        expect(result).toEqual({ parsed: 14, parseErrors: 0, priceRows: 14 * 12 });
+        expect(result).toEqual({ parsed: 15, parseErrors: 0, priceRows: 15 * 12 });
         expect(await allPrices()).toEqual(before);
 
         await sql`UPDATE prices SET divine = 0, low_confidence = NOT low_confidence`.execute(test.db);

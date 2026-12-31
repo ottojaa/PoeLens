@@ -14,12 +14,12 @@ export const MIN_LISTINGS = 5;
  */
 export const MIN_TRADED_UNITS = 1;
 
-/** Exchange images are paths on GGG's image host, not on poe.ninja. */
+/** Where an exchange image given as a path lives: GGG's image host, not poe.ninja. */
 const IMAGE_HOST = 'https://web.poecdn.com';
 
 const EMPTY: ParsedFacts = { leagues: [], entries: [] };
 
-function parseJson<T>(schema: z.ZodType<T>, body: string, what: string): T {
+function parseJson<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, body: string, what: string): T {
     let json: unknown;
 
     try {
@@ -56,6 +56,19 @@ export function parseLeagues(body: string): ParsedFacts {
     }));
 
     return { ...EMPTY, leagues };
+}
+
+/**
+ * An exchange image as a full address. poe.ninja has sent both forms: a path on GGG's image host, and an absolute address
+ * on its own. Anything else is no picture, so an odd value costs the item its picture and never the prices beside it.
+ */
+function toImageUrl(image: string | null | undefined): string | null {
+    if (!image) return null;
+
+    const isPath = image.startsWith('/') && !image.startsWith('//');
+    const url = isPath ? IMAGE_HOST + image : image;
+
+    return url.startsWith('https://') && URL.canParse(url) ? url : null;
 }
 
 type Core = z.infer<typeof ExchangeBodySchema>['core'];
@@ -104,7 +117,7 @@ export function parseExchange(category: string, body: string): ParsedFacts {
             name: meta.name,
             baseType: null,
             category,
-            icon: meta.image ? IMAGE_HOST + meta.image : null,
+            icon: toImageUrl(meta.image),
         };
         const price: PriceFact = {
             ...toUnits(line.primaryValue, core),
