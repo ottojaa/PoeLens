@@ -141,6 +141,7 @@ describe.skipIf(SKIP_DB_TESTS)('a discovered category and the price backfill', (
 
             return fetchHour(hour, signal);
         };
+
         ninja.tradeStatic = tradeStatic([{ id: 'Sigils' }]);
 
         expect(await backfill()).toMatchObject({ ran: true, value: { status: 'ran', files: FILLED_TIMES.length, stopped: null } });
