@@ -379,8 +379,16 @@ describe.skipIf(SKIP_DB_TESTS)('the price backfill against TimescaleDB', () => {
         });
 
         it('measures the 24h and 7d changes against backfilled prices, and draws them in the sparkline', async () => {
-            await sql`UPDATE leagues SET first_seen = ${new Date(LAUNCH.getTime() - 8 * 86_400_000)}`.execute(test.db);
-            await run();
+            const launch = new Date(LAUNCH.getTime() - 8 * 86_400_000);
+
+            await sql`UPDATE leagues SET first_seen = ${launch}`.execute(test.db);
+            // Two hours a day are left to fill: enough for the changes and the sparkline, where all 197 files take seconds.
+            await sql`INSERT INTO price_backfill_hours (game, league, category, hour, status)
+                        SELECT 'poe2', ${LEAGUE}, category, hour, 'no_trades'
+                        FROM generate_series(date_trunc('hour', ${launch}::timestamptz), ${at('12:00')}::timestamptz, '1 hour') hour,
+                             unnest(ARRAY['Currency', 'Marks']) category
+                        WHERE extract(hour FROM hour AT TIME ZONE 'UTC') NOT IN (12, 13)`.execute(test.db);
+            expect(await run()).toMatchObject({ files: 17, stopped: null });
 
             const { rows } = await getItemRows(test.db, { ...scope, itemIds: [await itemId('Amber Hide', 'Marks')], sparkline: true });
 

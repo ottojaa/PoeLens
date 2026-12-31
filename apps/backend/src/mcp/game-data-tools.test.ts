@@ -13,11 +13,11 @@ import { FakeGameDataSource } from '../testing/fake-game-data-source.js';
 import { buildTables, buildTree } from '../testing/game-data-fixture.js';
 import { createTestDatabase, SKIP_DB_TESTS, type TestDatabase } from '../testing/test-database.js';
 
-const HEADER = /^Path of Exile 2 game data, patch 9\.1\.0\.3 \(passive tree 9\.1\.0\), loaded /;
+const HEADER = /^Path of Exile 2 game data, patch 9\.1\.0\.3\.5 \(passive tree 9\.1\.0\), loaded /;
 
 function fixtureSource(mismatches: RowLengthMismatch[] = []): FakeGameDataSource {
     return new FakeGameDataSource({
-        patchVersion: '9.1.0.3',
+        patchVersion: '9.1.0.3.5',
         schemaCreatedAt: 1_765_400_000,
         treeVersion: '9.1.0',
         tables: buildTables(),
@@ -87,7 +87,7 @@ describe.skipIf(SKIP_DB_TESTS)('the game-data MCP tools, through the SDK client 
                 expect(answer.isError, name).toBe(false);
                 expect(answer.text, name).toMatch(HEADER);
                 expect(
-                    answer.text.endsWith(`Read from Path of Exile 2's game files (patch 9.1.0.3) and GGG's passive tree export. ${GGG_DISCLAIMER}`),
+                    answer.text.endsWith(`Read from Path of Exile 2's game files (patch 9.1.0.3.5) and GGG's passive tree export. ${GGG_DISCLAIMER}`),
                     name,
                 ).toBe(true);
             }
@@ -96,7 +96,7 @@ describe.skipIf(SKIP_DB_TESTS)('the game-data MCP tools, through the SDK client 
         it('get_game_data_version gives the patch, the tree and the row counts', async () => {
             const { text } = await ask('get_game_data_version');
 
-            expect(text).toContain('Patch 9.1.0.3, passive tree export 9.1.0, loaded ');
+            expect(text).toContain('Patch 9.1.0.3.5, passive tree export 9.1.0, loaded ');
             expect(text).toContain('gems 325');
         });
 
@@ -197,7 +197,7 @@ describe.skipIf(SKIP_DB_TESTS)('the game-data MCP tools, through the SDK client 
 
     describe('when dat-schema lags the patch for QuestRewards', () => {
         const CAVEAT =
-            'Caution: the table layouts this server reads the game files with (dat-schema) have not caught up with patch 9.1.0.3 for ' +
+            'Caution: the table layouts this server reads the game files with (dat-schema) have not caught up with patch 9.1.0.3.5 for ' +
             'QuestRewards (rows are 224 bytes, the layout says 208), so the quest rewards in this answer may be misread. ' +
             'Treat them as unconfirmed; the server reloads within a day of the layouts being fixed.';
 

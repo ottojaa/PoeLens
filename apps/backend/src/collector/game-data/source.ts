@@ -42,9 +42,13 @@ export function toTreeUrl(version: string): string {
     return `https://raw.githubusercontent.com/grindinggear/poe2-skilltree-export/${encodeURIComponent(version)}/data.json`;
 }
 
-/** "https://patch-poe2.poecdn.com/1.0.0.2/" (or the bare version) → "1.0.0.2". */
+/**
+ * "https://patch-poe2.poecdn.com/1.0.0.2/" (or the bare version) → "1.0.0.2". The number of parts varies by patch
+ * (1.0.1.2.3 has five), and the version must be the whole last part of the address: a piece of it names a patch that
+ * does not exist.
+ */
 export function toPatchVersion(body: string): string {
-    const version = /(\d+(?:\.\d+){2,3})\/?\s*$/.exec(body.trim())?.[1];
+    const version = /^(?:https?:\/\/\S+\/)?(\d+(?:\.\d+){2,})\/?$/.exec(body.trim())?.[1];
 
     if (!version) throw new Error('Unexpected patch version answer: ' + body.slice(0, 100));
 

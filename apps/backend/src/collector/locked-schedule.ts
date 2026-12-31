@@ -9,8 +9,8 @@ export interface LockedScheduleOptions<T> {
     run: () => Promise<T>;
     onResult: (result: T) => void;
     onError: (error: unknown) => void;
-    /** The pause between the end of one run and the start of the next. */
-    intervalMs: number;
+    /** The pause between the end of one run and the start of the next, given its result (null when it threw or was skipped). */
+    toNextDelayMs: (result: T | null) => number;
     /** The pause before the first run, so the API is up first. */
     firstDelayMs: number;
 }
@@ -32,10 +32,18 @@ export function startLockedSchedule<T>(options: LockedScheduleOptions<T>): Locke
         timer = setTimeout(() => {
             inFlight = withCollectorLock(options.pool, options.run, options.lockKey)
                 .then((locked) => {
-                    if (locked.ran) options.onResult(locked.value);
+                    if (!locked.ran) return null;
+
+                    options.onResult(locked.value);
+
+                    return locked.value;
                 })
-                .catch((error: unknown) => options.onError(error))
-                .finally(() => schedule(options.intervalMs));
+                .catch((error: unknown) => {
+                    options.onError(error);
+
+                    return null;
+                })
+                .then((result) => schedule(options.toNextDelayMs(result)));
         }, delayMs);
         // A pending timer alone must not keep the process alive.
         timer.unref();
