@@ -228,7 +228,14 @@ describe.skipIf(SKIP_DB_TESTS)('Describe a panel, with a stand-in for Claude Cod
         const reader = response.body!.getReader();
         let seen = '';
 
-        while (!seen.includes('Reading the panel')) seen += new TextDecoder().decode((await reader.read()).value);
+        while (!seen.includes('Reading the panel')) {
+            const { done, value } = await reader.read();
+
+            // A stream that has ended keeps answering at once, so reading on would spin forever and block even the test's timeout.
+            if (done) throw new Error('The stream ended before the run read the panel: ' + seen);
+
+            seen += new TextDecoder().decode(value);
+        }
 
         expect((await post({ game: 'poe2', prompt: 'links', panel: emptyPanel })).status).toBe(409);
 
