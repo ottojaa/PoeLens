@@ -29,6 +29,12 @@ export interface NewRaw extends RequestKey {
     body: Buffer;
 }
 
+/** An item's picture, by the item's name. */
+export interface ItemPicture {
+    name: string;
+    url: string;
+}
+
 export interface RunSummary {
     status: CollectorRunStatus;
     error: string | null;
@@ -70,6 +76,14 @@ export interface CollectorStore {
     addCategories(game: Game, categories: readonly Category[], firstSeen: Date): Promise<void>;
     /** Whether any item with one of these names has been collected, in any category. */
     hasAnyItem(game: Game, names: readonly string[]): Promise<boolean>;
+
+    /** Whether any picture has been saved for the game. */
+    hasPictures(game: Game): Promise<boolean>;
+    /**
+     * Saves pictures by item name, ignoring case, and gives them to the collected items without one. Pictures saved before
+     * and not in the list stay. `applyFacts` reads the saved ones for the items it writes.
+     */
+    savePictures(game: Game, pictures: readonly ItemPicture[]): Promise<void>;
 
     /** The newest archived response for this request, whose ETag and hash decide whether a new body is news. */
     findLatestRaw(source: string, game: Game, key: RequestKey): Promise<LatestRaw | null>;

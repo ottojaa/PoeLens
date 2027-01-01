@@ -1,9 +1,10 @@
 import type { Game } from '@poelens/shared';
-import type { Kysely, Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 import type { Database } from '../db/schema.js';
 import { addCategories, loadCategories } from '../services/categories/index.js';
-import type { CollectorStore, LatestRaw, RawFilter, RawRecord, RunSummary } from './store.js';
-import type { EntryFact, LeagueFact, LeagueRecord, ParsedFacts, RequestKey } from './types.js';
+import { IMAGE_HOST, toImageUrl } from './images.js';
+import type { CollectorStore, ItemPicture, LatestRaw, RawFilter, RawRecord, RunSummary } from './store.js';
+import type { EntryFact, ItemFact, LeagueFact, LeagueRecord, ParsedFacts, RequestKey } from './types.js';
 
 /** Postgres allows 65,535 bind parameters per statement; a price row binds 12, an item 6. */
 const INSERT_CHUNK = 1_000;
@@ -73,6 +74,40 @@ async function upsertLeagues(trx: Executor, game: Game, leagues: LeagueFact[], s
         .execute();
 }
 
+/** The saved pictures of these items, by lower-cased name. */
+async function loadPictures(trx: Executor, game: Game, entries: EntryFact[]): Promise<Map<string, string>> {
+    const names = entries.map((entry) => entry.item.name.toLowerCase());
+    const rows = await trx.selectFrom('item_pictures').select(['name', 'url']).where('game', '=', game).where('name', 'in', names).execute();
+
+    return new Map(rows.map((row) => [row.name, row.url]));
+}
+
+async function savePictures(trx: Executor, game: Game, pictures: readonly ItemPicture[]): Promise<void> {
+    // One row per name: a statement may not write the same row twice.
+    const urls = new Map(pictures.map(({ name, url }) => [name.toLowerCase(), url]));
+
+    for (const group of chunk([...urls])) {
+        await trx
+            .insertInto('item_pictures')
+            .values(group.map(([name, url]) => ({ game, name, url })))
+            .onConflict((conflict) => conflict.columns(['game', 'name']).doUpdateSet((eb) => ({ url: eb.ref('excluded.url') })))
+            .execute();
+    }
+
+    // A price cycle only rewrites the items of a response that changed, so the items already stored are filled in here.
+    await sql`
+        UPDATE items
+        SET icon = wanted.url
+        FROM (
+            SELECT i.id, p.url
+            FROM items i
+            LEFT JOIN item_pictures p ON p.game = i.game AND p.name = lower(i.name)
+            WHERE i.game = ${game} AND (i.icon IS NULL OR NOT starts_with(i.icon, ${IMAGE_HOST + '/'}))
+        ) wanted
+        WHERE items.id = wanted.id AND items.icon IS DISTINCT FROM wanted.url
+    `.execute(trx);
+}
+
 /** Resolves each entry's item id through `item_keys`, creating items and keys that are new and refreshing changed names. */
 async function resolveItems(trx: Executor, source: string, game: Game, entries: EntryFact[]): Promise<Map<string, number>> {
     const keys = entries.map((entry) => entry.item.key);
@@ -86,21 +121,21 @@ async function resolveItems(trx: Executor, source: string, game: Game, entries: 
         .execute();
     const ids = new Map(known.map((row) => [row.external_key, row.id]));
     const current = new Map(known.map((row) => [row.external_key, row]));
+    const pictures = await loadPictures(trx, game, entries);
+    const toIcon = (item: ItemFact) => item.icon ?? pictures.get(item.name.toLowerCase()) ?? null;
 
     for (const { item } of entries) {
         const row = current.get(item.key);
 
         if (!row) continue;
 
-        const unchanged = row.name === item.name && row.base_type === item.baseType && row.category === item.category && row.icon === item.icon;
+        // A picture the item already has outlives a response without one.
+        const icon = toIcon(item) ?? toImageUrl(row.icon);
+        const unchanged = row.name === item.name && row.base_type === item.baseType && row.category === item.category && row.icon === icon;
 
         if (unchanged) continue;
 
-        await trx
-            .updateTable('items')
-            .set({ name: item.name, base_type: item.baseType, category: item.category, icon: item.icon })
-            .where('id', '=', row.id)
-            .execute();
+        await trx.updateTable('items').set({ name: item.name, base_type: item.baseType, category: item.category, icon }).where('id', '=', row.id).execute();
     }
 
     const created = entries.filter((entry) => !ids.has(entry.item.key));
@@ -108,7 +143,7 @@ async function resolveItems(trx: Executor, source: string, game: Game, entries: 
     for (const group of chunk(created)) {
         const inserted = await trx
             .insertInto('items')
-            .values(group.map(({ item }) => ({ game, name: item.name, base_type: item.baseType, category: item.category, icon: item.icon })))
+            .values(group.map(({ item }) => ({ game, name: item.name, base_type: item.baseType, category: item.category, icon: toIcon(item) })))
             .returning('id')
             .execute();
 
@@ -247,6 +282,14 @@ export function createPgCollectorStore(db: Kysely<Database>): CollectorStore {
 
             return row !== undefined;
         },
+
+        async hasPictures(game) {
+            const row = await db.selectFrom('item_pictures').select('name').where('game', '=', game).limit(1).executeTakeFirst();
+
+            return row !== undefined;
+        },
+
+        savePictures: (game, pictures) => db.transaction().execute((trx) => savePictures(trx, game, pictures)),
 
         async findLatestRaw(source, game, key: RequestKey): Promise<LatestRaw | null> {
             const row = await db

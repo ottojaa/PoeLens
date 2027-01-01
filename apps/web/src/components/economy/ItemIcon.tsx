@@ -11,8 +11,7 @@ const SIZES = {
 
 /**
  * An item's picture, or its initial in a tile when it has none or it fails to load. The browser loads it straight from
- * the host the item names (GGG's `web.poecdn.com` or poe.ninja's `assets.poe.ninja`), with the referrer withheld, so the
- * host learns nothing about where the picture is shown.
+ * GGG's image host (`web.poecdn.com`), with the referrer withheld, so the host learns nothing about where the picture is shown.
  */
 export function ItemIcon({ item, size = 'sm' }: { item: Pick<ItemRef, 'name' | 'icon'>; size?: keyof typeof SIZES }) {
     // The address that failed, not a flag: a component reused for another item must try that item's own picture.

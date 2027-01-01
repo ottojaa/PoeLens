@@ -33,7 +33,15 @@ export interface ItemsTable {
     name: string;
     base_type: string | null;
     category: string;
+    /** On GGG's image host, else null. */
     icon: string | null;
+}
+
+export interface ItemPicturesTable {
+    game: string;
+    /** Lower-cased item name. */
+    name: string;
+    url: string;
 }
 
 export interface ItemKeysTable {
@@ -330,6 +338,7 @@ export interface Database {
     leagues: LeaguesTable;
     categories: CategoriesTable;
     items: ItemsTable;
+    item_pictures: ItemPicturesTable;
     item_keys: ItemKeysTable;
     raw_responses: RawResponsesTable;
     prices: PricesTable;

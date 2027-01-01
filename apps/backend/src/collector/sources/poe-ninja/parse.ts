@@ -1,5 +1,6 @@
 import type { Unit } from '@poelens/shared';
 import { z } from 'zod';
+import { toImageUrl } from '../../images.js';
 import { ParseError, type EntryFact, type ItemFact, type LeagueFact, type ParsedFacts, type PriceFact } from '../../types.js';
 import { ExchangeBodySchema, LeaguesBodySchema, OverviewLinesSchema, StashBodySchema } from './schemas.js';
 
@@ -13,9 +14,6 @@ export const MIN_LISTINGS = 5;
  * number means bumping `PARSER_VERSION` and reparsing.
  */
 export const MIN_TRADED_UNITS = 1;
-
-/** Where an exchange image given as a path lives: GGG's image host, not poe.ninja. */
-const IMAGE_HOST = 'https://web.poecdn.com';
 
 const EMPTY: ParsedFacts = { leagues: [], entries: [] };
 
@@ -56,19 +54,6 @@ export function parseLeagues(body: string): ParsedFacts {
     }));
 
     return { ...EMPTY, leagues };
-}
-
-/**
- * An exchange image as a full address. poe.ninja has sent both forms: a path on GGG's image host, and an absolute address
- * on its own. Anything else is no picture, so an odd value costs the item its picture and never the prices beside it.
- */
-function toImageUrl(image: string | null | undefined): string | null {
-    if (!image) return null;
-
-    const isPath = image.startsWith('/') && !image.startsWith('//');
-    const url = isPath ? IMAGE_HOST + image : image;
-
-    return url.startsWith('https://') && URL.canParse(url) ? url : null;
 }
 
 /**
@@ -147,7 +132,7 @@ export function parseStash(category: string, body: string): ParsedFacts {
     const { core, lines } = parseJson(StashBodySchema, body, 'stash');
     const entries = lines.map(
         (line): EntryFact => ({
-            item: { key: 'stash:' + line.detailsId, name: line.name, baseType: line.baseType ?? null, category, icon: line.icon ?? null },
+            item: { key: 'stash:' + line.detailsId, name: line.name, baseType: line.baseType ?? null, category, icon: toImageUrl(line.icon) },
             price: {
                 ...toUnits(line.primaryValue, core),
                 listings: line.listingCount,

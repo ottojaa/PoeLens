@@ -25,6 +25,7 @@ export interface ItemFact {
     name: string;
     baseType: string | null;
     category: string;
+    /** On GGG's image host; null when the source has none there. */
     icon: string | null;
 }
 
