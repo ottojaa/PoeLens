@@ -8,7 +8,7 @@ export const POE_NINJA_SOURCE = 'poe.ninja';
 const BASE_URL = 'https://poe.ninja/poe2/api/economy';
 
 /** Bumped when `parse` changes what it produces. */
-const PARSER_VERSION = 2;
+const PARSER_VERSION = 3;
 
 export interface PoeNinjaPoe2Options {
     /** League names to collect. Empty means the current challenge league and its hardcore version. */

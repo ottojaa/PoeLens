@@ -5,10 +5,13 @@ import type { CollectorStore, RunSummary } from '../store.js';
 import { ParseError, type LeagueRecord, type SourceAdapter } from '../types.js';
 import { isCategoryId, parseTradeGroups, toDiscoveredLabel, TRADE_STATIC_URL, type TradeGroup } from './trade-groups.js';
 
-/** The name discovery's own runs are recorded under in `collector_runs`, which is also what limits it to one a day. */
+/** The name discovery's own runs are recorded under in `collector_runs`, which is also what limits how often it runs. */
 export const DISCOVERY_SOURCE = 'category-discovery';
 
 export const DISCOVERY_INTERVAL_MS = 24 * 60 * 60 * 1_000;
+
+/** Until the first item pictures are saved, every currency shows a letter: that is not left to the next day. */
+const FIRST_PICTURES_INTERVAL_MS = 60 * 60 * 1_000;
 
 /** Far more candidates than GGG's list has ever held: a changed list must not turn into a flood of requests. */
 const MAX_CANDIDATES = 20;
@@ -110,6 +113,13 @@ async function warnOfGaps(deps: DiscoveryDeps, groups: TradeGroup[]): Promise<vo
 
 async function runDiscovery(deps: DiscoveryDeps, leagues: LeagueRecord[], counts: RunSummary, now: Date): Promise<Category[]> {
     const groups = parseTradeGroups(await fetchBody(deps, TRADE_STATIC_URL, counts));
+
+    // First, so that the items of a category added below get theirs as they are collected.
+    await deps.store.savePictures(
+        deps.adapter.game,
+        groups.flatMap((group) => group.pictures),
+    );
+
     const tracked = new Set((await deps.store.loadCategories(deps.adapter.game)).map((category) => category.id.toLowerCase()));
     const untracked = groups.filter((group) => !tracked.has(group.id.toLowerCase()));
     const added = await addListed(deps, leagues, toCandidates(untracked, deps.log), counts, now);
@@ -123,9 +133,10 @@ async function runDiscovery(deps: DiscoveryDeps, leagues: LeagueRecord[], counts
 }
 
 /**
- * Looks for categories poe.ninja has started to list, at most once a day, and starts tracking them: every group of GGG's
- * trade data that is not tracked is asked for at poe.ninja's exchange endpoint. Returns the new ones, for the caller to
- * collect at once. Never throws: a failure is logged and recorded on the run, and the next day tries again.
+ * Reads GGG's trade data, at most once a day (once an hour until it has given the first pictures), for two things: the
+ * items' pictures, and categories poe.ninja has started to list. Every group that is not tracked is asked for at
+ * poe.ninja's exchange endpoint, and tracked when it has prices. Returns the new ones, for the caller to collect at once.
+ * Never throws: a failure is logged and recorded on the run, what is stored stays, and the next run tries again.
  *
  * It cannot find a new stash category (uniques), nor an exchange category poe.ninja names differently from GGG. Those
  * need an entry in `BUILT_IN_CATEGORIES`; the second kind shows as the "No tracked category has any item" warning.
@@ -141,7 +152,9 @@ export async function discoverCategories(options: DiscoveryDeps, leagues: League
     try {
         const lastRun = await store.findLastRunStart(DISCOVERY_SOURCE, adapter.game);
 
-        if (lastRun && now.getTime() - lastRun.getTime() < DISCOVERY_INTERVAL_MS) return [];
+        const interval = (await store.hasPictures(adapter.game)) ? DISCOVERY_INTERVAL_MS : FIRST_PICTURES_INTERVAL_MS;
+
+        if (lastRun && now.getTime() - lastRun.getTime() < interval) return [];
 
         // Recorded before the first request, so that a restart or a crash halfway does not start the day's run again.
         const runId = await store.startRun(DISCOVERY_SOURCE, adapter.game, now);

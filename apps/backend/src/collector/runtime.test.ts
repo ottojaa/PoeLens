@@ -23,7 +23,7 @@ describe('runCycle', () => {
         expect(summary).toMatchObject({ status: 'success', requests: 25, unchanged: 0, stored: 25, parseErrors: 0, fetchErrors: 0, error: null });
         expect(ninja.calls[0]?.url).toBe('https://poe.ninja/poe2/api/economy/leagues');
         expect(store.raws).toHaveLength(25);
-        expect(store.raws.every((raw) => raw.parserVersion === 2 && raw.parseError === null)).toBe(true);
+        expect(store.raws.every((raw) => raw.parserVersion === 3 && raw.parseError === null)).toBe(true);
         expect(summary.priceRows).toBe(15 * 12 + 9 * 6);
         expect(store.runs[0]?.summary?.status).toBe('success');
     });

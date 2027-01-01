@@ -80,7 +80,7 @@ describe('discoverCategories', () => {
     it.each([
         ['answers 500', { status: 500 }],
         ['changes shape', { body: Buffer.from('{"groups":[]}') }],
-    ])('leaves the cycle successful when GGG %s, and waits for the next day', async (_name, answer) => {
+    ])('leaves the cycle successful when GGG %s, and tries again after an hour while there are no pictures', async (_name, answer) => {
         const { ninja, cycle, discoveries, warnings } = setup();
 
         ninja.overrides.set(TRADE_STATIC_URL, answer);
@@ -89,9 +89,36 @@ describe('discoverCategories', () => {
         expect(discoveries()).toEqual([expect.objectContaining({ status: 'failed' })]);
         expect(warnings).toEqual([expect.stringMatching(/^Category discovery failed: /)]);
 
+        const asked = () => ninja.calls.some((call) => call.url === TRADE_STATIC_URL);
+
+        await cycle(0.75);
+
+        expect(asked()).toBe(false);
+
         await cycle(1);
 
+        expect(asked()).toBe(true);
+    });
+
+    it.each([
+        ['answers 500', { status: 500 }],
+        ['changes shape', { body: Buffer.from('{"groups":[]}') }],
+    ])('keeps the pictures it has when GGG %s, and waits for the next day', async (_name, answer) => {
+        const { ninja, store, cycle } = setup();
+
+        ninja.tradeStatic = tradeStatic([{ id: 'Currency' }]);
+        await cycle();
+
+        const saved = store.pictures;
+
+        expect(saved).toHaveLength(1);
+
+        ninja.overrides.set(TRADE_STATIC_URL, answer);
+        await cycle(24);
+        await cycle(47);
+
         expect(ninja.calls.some((call) => call.url === TRADE_STATIC_URL)).toBe(false);
+        expect(store.pictures).toBe(saved);
     });
 
     it('checks the other candidates when one fails', async () => {

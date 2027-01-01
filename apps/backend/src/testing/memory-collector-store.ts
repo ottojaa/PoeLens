@@ -1,5 +1,5 @@
 import { BUILT_IN_CATEGORIES, type Category, type Game } from '@poelens/shared';
-import type { CollectorStore, LatestRaw, NewRaw, RawFilter, RawRecord, RunSummary } from '../collector/store.js';
+import type { CollectorStore, ItemPicture, LatestRaw, NewRaw, RawFilter, RawRecord, RunSummary } from '../collector/store.js';
 import type { LeagueRecord, ParsedFacts, RequestKey } from '../collector/types.js';
 
 interface StoredRaw extends NewRaw {
@@ -20,6 +20,8 @@ export interface MemoryRun {
 export class MemoryCollectorStore implements CollectorStore {
     leagues: LeagueRecord[] = [];
     categories: Category[] = [...BUILT_IN_CATEGORIES.poe2];
+    /** Every picture saved, newest last. */
+    pictures: ItemPicture[] = [];
     raws: StoredRaw[] = [];
     runs: MemoryRun[] = [];
     /** What `applyFacts` was given, in order. */
@@ -63,6 +65,14 @@ export class MemoryCollectorStore implements CollectorStore {
 
     async hasAnyItem(_game: Game, names: readonly string[]): Promise<boolean> {
         return this.applied.some(({ facts }) => facts.entries.some((entry) => names.includes(entry.item.name)));
+    }
+
+    async hasPictures(): Promise<boolean> {
+        return this.pictures.length > 0;
+    }
+
+    async savePictures(_game: Game, pictures: readonly ItemPicture[]): Promise<void> {
+        this.pictures = [...this.pictures, ...pictures];
     }
 
     async findLatestRaw(source: string, game: Game, key: RequestKey): Promise<LatestRaw | null> {

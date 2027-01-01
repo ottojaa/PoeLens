@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { toPathImageUrl } from '../images.js';
+import type { ItemPicture } from '../store.js';
 import { ParseError } from '../types.js';
 
 /**
@@ -12,15 +14,17 @@ export interface TradeGroup {
     label: string | null;
     /** The names of the items in the group. */
     items: string[];
+    /** GGG's picture of each item that has one. */
+    pictures: ItemPicture[];
 }
 
-// Only what is read. Lists also hold separators, entries without a text.
+// Only what is read. Lists also hold separators, entries without a text. A picture that is not text costs only itself.
 const TradeStaticSchema = z.object({
     result: z.array(
         z.object({
             id: z.string(),
             label: z.string().nullish(),
-            entries: z.array(z.object({ text: z.string().nullish() })),
+            entries: z.array(z.object({ text: z.string().nullish(), image: z.string().nullish().catch(null) })),
         }),
     ),
 });
@@ -43,6 +47,11 @@ export function parseTradeGroups(body: string): TradeGroup[] {
         id: group.id,
         label: group.label?.trim() || null,
         items: group.entries.flatMap((entry) => entry.text || []),
+        pictures: group.entries.flatMap(({ text, image }) => {
+            const url = toPathImageUrl(image);
+
+            return text && url ? { name: text, url } : [];
+        }),
     }));
 }
 

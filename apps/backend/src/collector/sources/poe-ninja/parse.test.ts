@@ -54,7 +54,9 @@ describe('parseExchange', () => {
     });
 
     it.each([
-        ['an absolute https address as it is', 'https://assets.poe.ninja/poe2/items/a.webp', 'https://assets.poe.ninja/poe2/items/a.webp'],
+        ["an address on GGG's image host as it is", 'https://web.poecdn.com/gen/image/a.png', 'https://web.poecdn.com/gen/image/a.png'],
+        ["nothing for poe.ninja's own host, which other sites may not show", 'https://assets.poe.ninja/poe2/items/a.webp', null],
+        ["nothing for a host that only starts like GGG's", 'https://web.poecdn.com.elsewhere.test/a.png', null],
         ["a path on GGG's image host", '/gen/image/a.png', 'https://web.poecdn.com/gen/image/a.png'],
         ['nothing for null', null, null],
         ['nothing for an absent image', undefined, null],

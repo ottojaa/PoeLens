@@ -19,14 +19,26 @@ export interface Call {
 /** The answer poe.ninja gives for a category it does not have. */
 const NOTHING_LISTED = Buffer.from('{"core":{"items":[],"rates":{},"primary":""},"lines":[],"items":[]}');
 
-/** GGG's trade static data, made up: each group with the names of its items. */
-export function tradeStatic(groups: readonly { id: string; label?: string | null; items?: readonly string[] }[]): Buffer {
+/** A made-up picture path, in the form GGG's trade static data has them. */
+export function tradeImage(slug: string): string {
+    return `/gen/image/made-up/${slug}.png`;
+}
+
+/** GGG's trade static data, made up: each group with the names of its items. Each has a picture, unless `images` says otherwise. */
+export function tradeStatic(groups: readonly { id: string; label?: string | null; items?: readonly string[]; images?: Record<string, unknown> }[]): Buffer {
     return Buffer.from(
         JSON.stringify({
-            result: groups.map(({ id, label = null, items = [id + ' Item'] }) => ({
+            result: groups.map(({ id, label = null, items = [id + ' Item'], images = {} }) => ({
                 id,
                 label,
-                entries: [{ id: 'sep', text: '' }, ...items.map((text) => ({ id: text.toLowerCase().replace(/ /g, '-'), text }))],
+                entries: [
+                    { id: 'sep', text: '' },
+                    ...items.map((text) => {
+                        const slug = text.toLowerCase().replace(/ /g, '-');
+
+                        return { id: slug, text, image: text in images ? images[text] : tradeImage(slug) };
+                    }),
+                ],
             })),
         }),
     );
